@@ -5,7 +5,9 @@
  * Nutzt Playwright 1.58+ Aria-Snapshot Features.
  */
 
-import { test, expect } from "./electron-fixtures";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test, expect, openLogFiles } from "./electron-fixtures";
 
 test.describe("Accessibility", () => {
   test("main UI should have accessible elements", async ({ window }) => {
@@ -23,72 +25,75 @@ test.describe("Accessibility", () => {
     expect(mainCount).toBeGreaterThan(0);
   });
 
-  test("interactive elements should be keyboard accessible", async ({
-    window,
-  }) => {
-    // Wait for app to load
-    await window.waitForSelector("#app", { state: "visible", timeout: 30000 });
+  for (const [locale, statusName, searchName, bookmarksName, emptyText] of [
+    [
+      "de",
+      "Verbindungsstatus",
+      "Suche",
+      "Lesezeichen",
+      "Keine Lesezeichen in dieser Ansicht.",
+    ],
+    [
+      "en",
+      "Connection status",
+      "Search",
+      "Bookmarks",
+      "No bookmarks in this view.",
+    ],
+  ] as const) {
+    test(`exposes the status, search and empty bookmarks in ${locale}`, async ({
+      electronApp,
+      window,
+      testUserData,
+    }) => {
+      await window.addInitScript(
+        (lang) => localStorage.setItem("lumberjack-locale", lang),
+        locale,
+      );
+      await window.reload();
+      await expect(window.locator("#splash-screen")).toHaveCount(0);
+      await expect(window.locator("html")).toHaveAttribute("lang", locale);
+      await expect(
+        window.getByRole("status", { name: statusName, exact: true }),
+      ).toHaveCount(1);
+      await expect(
+        window.getByRole("searchbox", { name: searchName, exact: true }),
+      ).toBeVisible();
 
-    // Find all interactive elements
-    const buttons = window.locator("button");
-    const buttonCount = await buttons.count();
-
-    // All buttons should have accessible names
-    for (let i = 0; i < Math.min(buttonCount, 10); i++) {
-      const button = buttons.nth(i);
-      const isVisible = await button.isVisible();
-      if (isVisible) {
-        // Button should have text, aria-label, or title
-        const ariaLabel = await button.getAttribute("aria-label");
-        const title = await button.getAttribute("title");
-        const text = await button.textContent();
-
-        const hasAccessibleName =
-          (ariaLabel && ariaLabel.length > 0) ||
-          (title && title.length > 0) ||
-          (text && text.trim().length > 0);
-
-        // Log for debugging but don't fail - some icons may be decorative
-        if (!hasAccessibleName) {
-          console.warn(`Button ${i} may lack accessible name`);
-        }
-      }
-    }
-
-    expect(buttonCount).toBeGreaterThanOrEqual(0);
-  });
-
-  test("inputs should have labels or accessible names", async ({ window }) => {
-    // Wait for app to load
-    await window.waitForSelector("#app", { state: "visible", timeout: 30000 });
-
-    // Find all input elements
-    const inputs = window.locator('input:not([type="hidden"])');
-    const inputCount = await inputs.count();
-
-    for (let i = 0; i < Math.min(inputCount, 10); i++) {
-      const input = inputs.nth(i);
-      const isVisible = await input.isVisible();
-      if (isVisible) {
-        // Input should have aria-label, placeholder, or associated label
-        const ariaLabel = await input.getAttribute("aria-label");
-        const placeholder = await input.getAttribute("placeholder");
-        const id = await input.getAttribute("id");
-
-        const hasAccessibleName =
-          (ariaLabel && ariaLabel.length > 0) ||
-          (placeholder && placeholder.length > 0) ||
-          id; // Assume id means there might be a label for it
-
-        // Log for debugging
-        if (!hasAccessibleName) {
-          console.warn(`Input ${i} may lack accessible name`);
-        }
-      }
-    }
-
-    expect(inputCount).toBeGreaterThanOrEqual(0);
-  });
+      const file = join(testUserData, "bookmarks.ndjson");
+      await writeFile(
+        file,
+        [
+          JSON.stringify({
+            level: "INFO",
+            message: "marked row",
+            markColor: "#ee0000",
+          }),
+          JSON.stringify({ level: "ERROR", message: "unmarked row" }),
+        ].join("\n"),
+      );
+      await openLogFiles(electronApp, [file]);
+      const toggle = window.getByRole("button", {
+        name: `${bookmarksName} (1)`,
+        exact: true,
+      });
+      await toggle.press("Enter");
+      const dialog = window.getByRole("dialog", {
+        name: bookmarksName,
+        exact: true,
+      });
+      await expect(
+        dialog.getByRole("button", { name: /marked row/ }),
+      ).toBeVisible();
+      await window.locator(".filter-toggle-btn").click();
+      await window.locator("#filterLevel").selectOption("ERROR");
+      await expect(dialog.getByRole("status")).toHaveText(emptyText);
+      await window
+        .getByRole("button", { name: `${bookmarksName} (0)`, exact: true })
+        .press("Enter");
+      await expect(dialog).toHaveCount(0);
+    });
+  }
 
   test("color contrast should be sufficient", async ({ window }) => {
     // Wait for app to load

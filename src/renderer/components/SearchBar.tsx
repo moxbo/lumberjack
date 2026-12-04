@@ -97,6 +97,7 @@ export function SearchBar({
           id="searchText"
           ref={searchInputRef}
           type="search"
+          aria-label={t("toolbar.search")}
           value={searchVal}
           onInput={(e) => {
             setSearchVal(e.currentTarget.value);

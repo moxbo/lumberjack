@@ -130,7 +130,7 @@ export function StatusSection({
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      aria-label={t("toolbar.statusRegion") || "Verbindungsstatus"}
+      aria-label={t("toolbar.statusRegion")}
     >
       {busy && (
         <span className="busy">

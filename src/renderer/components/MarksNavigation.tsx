@@ -28,6 +28,9 @@ function MarksNavigationComponent({
   onSelectBookmark,
   t,
 }: MarksNavigationProps) {
+  const bookmarksLabel = t("toolbar.marksCount", {
+    count: String(markedCount),
+  });
   return (
     <div className="section" style={{ gap: "4px" }}>
       <div className="btn-group" title={t("toolbar.navigation")}>
@@ -65,7 +68,7 @@ function MarksNavigationComponent({
         >
           <WorkspaceIcon name="down" />
         </button>
-        {markedCount > 0 && (
+        {(markedCount > 0 || showBookmarks) && (
           <div style={{ position: "relative", display: "inline-flex" }}>
             <button
               type="button"
@@ -73,9 +76,8 @@ function MarksNavigationComponent({
               onClick={onToggleBookmarks}
               aria-haspopup="dialog"
               aria-expanded={showBookmarks}
-              title={t("toolbar.marksCount", {
-                count: String(markedCount),
-              })}
+              aria-label={bookmarksLabel}
+              title={bookmarksLabel}
             >
               {markedCount}
             </button>
@@ -83,8 +85,8 @@ function MarksNavigationComponent({
               <BookmarksPopover
                 bookmarks={bookmarkItems}
                 onSelect={onSelectBookmark}
-                emptyLabel={t("toolbar.noBookmarks") || "Keine Lesezeichen"}
-                ariaLabel={t("toolbar.marks") || "Lesezeichen"}
+                emptyLabel={t("toolbar.noBookmarks")}
+                ariaLabel={t("toolbar.bookmarks")}
               />
             )}
           </div>
