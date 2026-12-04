@@ -86,6 +86,11 @@ Messages arriving while intake is paused may be lost; this is not an archive or
 a guarantee that upstream sources will buffer them. The entry limit is also not
 a hard RAM limit, because message sizes differ.
 
+When a watched file shrinks or is replaced at the same path, tailing restarts at
+byte zero without joining partial lines from different files. Detecting a
+same-size or larger replacement between polls requires a distinct file identity
+from the filesystem. Lines written and rotated away between polls may be missed.
+
 ## Large messages
 
 Large messages and payloads are retained **in full for the current log session**.

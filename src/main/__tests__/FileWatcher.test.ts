@@ -209,6 +209,68 @@ describe("WatchManager", () => {
     expect(received).toContain("after-rotation");
   });
 
+  it.each(["", "more\n"])(
+    "restarts at byte zero after a file replacement (extra bytes: %j)",
+    async (extra) => {
+      const file = path.join(tmpDir, "rotate.log");
+      const next = path.join(tmpDir, "replacement.log");
+      const old = Buffer.concat([Buffer.from("one\nold"), Buffer.from([0xe2])]);
+      const fresh = "neu😀\n";
+      expect(Buffer.byteLength(fresh)).toBe(old.length);
+      fs.writeFileSync(file, old);
+      const received: string[] = [];
+      const rotated = vi.fn();
+      const mgr = new WatchManager();
+      const watcher = mgr.start(
+        file,
+        { onLines: (lines) => received.push(...lines), onRotated: rotated },
+        { emitInitial: true, pollIntervalMs: 50 },
+      );
+      try {
+        await vi.waitFor(() => expect(watcher.offset).toBe(old.length), {
+          timeout: 5000,
+        });
+        fs.writeFileSync(next, fresh + extra);
+        fs.renameSync(next, file);
+        const expected = ["one", "neu😀", ...(extra ? ["more"] : [])];
+        await vi.waitFor(() => expect(received).toEqual(expected), {
+          timeout: 5000,
+        });
+        fs.appendFileSync(file, "end\n");
+        await vi.waitFor(() => expect(received).toEqual([...expected, "end"]), {
+          timeout: 5000,
+        });
+        expect(rotated).toHaveBeenCalledTimes(1);
+      } finally {
+        mgr.stopAll();
+      }
+    },
+  );
+
+  it("keeps watching when the old path disappears before the replacement exists", async () => {
+    const file = path.join(tmpDir, "missing.log");
+    fs.writeFileSync(file, "old\n");
+    const received: string[] = [];
+    const rotated = vi.fn();
+    const mgr = new WatchManager();
+    const w = mgr.start(
+      file,
+      { onLines: (lines) => received.push(...lines), onRotated: rotated },
+      { pollIntervalMs: 50 },
+    );
+    try {
+      fs.renameSync(file, file + ".1");
+      await vi.waitFor(() => expect(w.fileId).toBeNull(), { timeout: 5000 });
+      fs.writeFileSync(file, "new\n");
+      await vi.waitFor(() => expect(received).toEqual(["new"]), {
+        timeout: 5000,
+      });
+      expect(rotated).toHaveBeenCalledTimes(1);
+    } finally {
+      mgr.stopAll();
+    }
+  });
+
   it("list() returns active watchers and stop() removes them", () => {
     const file = path.join(tmpDir, "e.log");
     fs.writeFileSync(file, "");

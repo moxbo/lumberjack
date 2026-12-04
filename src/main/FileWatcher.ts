@@ -3,8 +3,7 @@
  *
  * Watches a file with `fs.watchFile` (poll-based, robust across editors and
  * filesystems) and reads only newly-appended bytes since the last read. When
- * truncation is detected (size shrinks) the watcher resets to offset 0 so it
- * can re-tail rotated logs.
+ * a file is replaced or truncated the watcher starts at offset 0 again.
  *
  * Each watcher is independent; the WatchManager keeps a registry per id and
  * delivers new bytes line-by-line to a sink callback.
@@ -42,6 +41,8 @@ export interface ActiveWatcher {
   offset: number;
   /** Last seen file size – used for truncation detection. */
   lastSize: number;
+  /** Device/inode of the last opened file, or null while the path is missing. */
+  fileId: string | null;
   /** Buffer for an incomplete trailing line across reads. */
   carry: string;
   /** Decoder that preserves multi-byte UTF-8 chars split across read chunks. */
@@ -53,6 +54,10 @@ let _idCounter = 1;
 
 const DEFAULT_POLL_MS = 500;
 const DEFAULT_MAX_READ = 4 * 1024 * 1024;
+
+function fileId(stat: fs.BigIntStats): string {
+  return `${stat.dev}:${stat.ino}`;
+}
 
 export class WatchManager {
   private watchers = new Map<number, ActiveWatcher>();
@@ -68,18 +73,19 @@ export class WatchManager {
   ): ActiveWatcher {
     if (this.watchers.size >= 16)
       throw new Error("File watcher capacity exceeded");
-    const stat = fs.statSync(filePath);
+    const stat = fs.statSync(filePath, { bigint: true });
     if (!stat.isFile()) {
       throw new Error("Not a regular file: " + filePath);
     }
 
     const id = _idCounter++;
-    const initialOffset = opts.emitInitial ? 0 : stat.size;
+    const size = Number(stat.size);
     const watcher: ActiveWatcher = {
       id,
       filePath,
-      offset: initialOffset,
-      lastSize: stat.size,
+      offset: opts.emitInitial ? 0 : size,
+      lastSize: size,
+      fileId: fileId(stat),
       carry: "",
       decoder: new StringDecoder("utf8"),
       stop: () => {
@@ -95,19 +101,19 @@ export class WatchManager {
 
     let busy = false;
     let stopped = false;
-    let latest: fs.Stats | null = null;
-    const onChange: fs.StatsListener = (curr) => {
-      latest = curr;
+    let pending = false;
+    const onChange = (): void => {
+      pending = true;
       if (busy || stopped) return;
       busy = true;
       void (async () => {
-        while (latest && !stopped) {
-          const next = latest;
-          latest = null;
-          await this.process(watcher, cbs, maxRead, next);
+        while (pending && !stopped) {
+          pending = false;
+          await this.process(watcher, cbs, maxRead);
         }
       })()
         .catch((err: unknown) => {
+          if (stopped) return;
           watcher.stop();
           cbs.onError?.(err instanceof Error ? err : new Error(String(err)));
         })
@@ -120,7 +126,7 @@ export class WatchManager {
 
     watcher.stop = (): void => {
       stopped = true;
-      latest = null;
+      pending = false;
       watcher.carry = "";
       fs.unwatchFile(filePath, onChange);
       this.watchers.delete(id);
@@ -130,8 +136,8 @@ export class WatchManager {
 
     // If emitInitial is set, kick off a first read immediately so callers see
     // the existing content without waiting for the next poll tick.
-    if (opts.emitInitial && stat.size > 0) {
-      onChange(stat, stat);
+    if (opts.emitInitial && size > 0) {
+      onChange();
     }
 
     return watcher;
@@ -163,28 +169,38 @@ export class WatchManager {
     w: ActiveWatcher,
     cbs: WatcherCallbacks,
     maxRead: number,
-    curr: fs.Stats,
   ): Promise<void> {
-    // Truncation / rotation: file shrank → restart from 0
-    if (curr.size < w.lastSize) {
-      w.offset = 0;
-      w.carry = "";
-      w.decoder = new StringDecoder("utf8");
-      cbs.onRotated?.();
-    }
-    w.lastSize = curr.size;
-
-    if (curr.size <= w.offset) return;
-
-    const fd = await fs.promises.open(w.filePath, "r");
+    let fd: fs.promises.FileHandle;
     try {
+      fd = await fs.promises.open(w.filePath, "r");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      // The old file can be renamed before its replacement exists.
+      w.fileId = null;
+      return;
+    }
+    try {
+      // The pathname may have changed since the poll; stat the handle we actually read.
+      const stat = await fd.stat({ bigint: true });
+      if (!this.watchers.has(w.id)) return;
+      if (!stat.isFile()) throw new Error("Not a regular file: " + w.filePath);
+      const id = fileId(stat);
+      const size = Number(stat.size);
+      if (id !== w.fileId || size < w.lastSize) {
+        w.offset = 0;
+        w.carry = "";
+        w.decoder = new StringDecoder("utf8");
+        cbs.onRotated?.();
+      }
+      w.fileId = id;
+      w.lastSize = size;
       // Drain ALL currently-available bytes in maxRead-sized chunks. A single
-      // change event (or the initial emit) must fully catch up to curr.size –
+      // change event (or the initial emit) must fully catch up to this size –
       // otherwise large existing files or big appends would only be partially
       // read, because fs.watchFile does not fire again while the size is stable.
-      while (this.watchers.has(w.id) && w.offset < curr.size) {
+      while (this.watchers.has(w.id) && w.offset < size) {
         const start = w.offset;
-        const end = Math.min(curr.size, start + maxRead);
+        const end = Math.min(size, start + maxRead);
         const length = end - start;
         const buf = Buffer.alloc(length);
         const { bytesRead } = await fd.read(buf, 0, length, start);
@@ -209,7 +225,7 @@ export class WatchManager {
         w.offset = start + bytesRead;
       }
     } finally {
-      await fd.close().catch(() => undefined);
+      await fd.close();
     }
   }
 }
