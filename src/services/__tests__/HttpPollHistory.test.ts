@@ -10,6 +10,17 @@ const entry = (id: number) => ({
 });
 
 describe("HTTP poll deduplication", () => {
+  it("does not suppress different originals with the same display preview", () => {
+    const preview = { ...entry(1), message: "same preview" };
+    const first = { ...preview, _fullMessage: "original A" };
+    const second = { ...preview, _fullMessage: "original B" };
+    const batch = prepareHttpPollBatch([first, second, first], new Set());
+    expect(batch.fresh).toEqual([first, second]);
+    expect(prepareHttpPollBatch([second, first], batch.commit()).fresh).toEqual(
+      [],
+    );
+  });
+
   it("stages only new keys without scanning the acknowledged history", () => {
     const known = entry(1);
     const other = entry(2);

@@ -301,8 +301,8 @@ describe("Phase 0 – compact entry-signature (createEntrySignature)", () => {
     expect(first).not.toBe(second);
   });
 
-  it("keeps signatures fixed-width for messages exceeding 10 KB", () => {
-    const longMsg = "x".repeat(11 * 1024); // 11 KB > 10 KB limit
+  it("keeps full-content signatures fixed-width for messages exceeding the v2 prefix", () => {
+    const longMsg = "x".repeat(11 * 1024);
     const sig = createEntrySignature({
       timestamp: "2026-01-01T00:00:01.000Z",
       logger: "app",
@@ -310,12 +310,12 @@ describe("Phase 0 – compact entry-signature (createEntrySignature)", () => {
       source: "file.log",
     });
 
-    expect(sig).toMatch(/^v2:[0-9a-f]{32}$/);
+    expect(sig).toMatch(/^v3:[0-9a-f]{32}$/);
     expect(sig).not.toBe(
       createEntrySignature({
         timestamp: "2026-01-01T00:00:01.000Z",
         logger: "app",
-        message: `${longMsg}x`,
+        message: longMsg.slice(0, -1) + "y",
         source: "file.log",
       }),
     );

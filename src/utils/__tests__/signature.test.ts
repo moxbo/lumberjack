@@ -11,13 +11,29 @@ describe("entry signatures", () => {
 
   it("creates deterministic compact 128-bit signatures", () => {
     const signature = compactEntrySignature(entry);
-    expect(signature).toMatch(/^v2:[0-9a-f]{32}$/);
+    expect(signature).toBe("v2:e963d1ca9b19f2b84aef824939b87cf8");
     expect(compactEntrySignature({ ...entry })).toBe(signature);
   });
 
   it("retains the legacy signature for mark migration", () => {
     expect(legacyEntrySignature(entry)).toBe(
       "2026-01-02T03:04:05.000Z|orders|created",
+    );
+  });
+
+  it("distinguishes equal-length originals that differ only after the old prefix", () => {
+    const prefix = "x".repeat(12 * 1024);
+    const first = { ...entry, message: prefix + "A" };
+    const second = { ...first, message: prefix + "B" };
+    expect(compactEntrySignature(first)).not.toBe(
+      compactEntrySignature(second),
+    );
+    expect(compactEntrySignature(first)).toBe(
+      compactEntrySignature({
+        ...first,
+        message: "preview",
+        _fullMessage: first.message,
+      }),
     );
   });
 

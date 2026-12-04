@@ -20,11 +20,12 @@ export function prepareHttpPollBatch(
           e.level,
           e.logger,
           e.thread,
-          e.message,
           e.traceId,
           e.source,
         ]),
       )
+      // Hash the original separately, without JSON-escaping a potentially large string.
+      .update(e._fullMessage ?? e.message, "utf16le")
       .digest("hex");
     if (base.has(key) || additions.has(key)) continue;
     additions.add(key);

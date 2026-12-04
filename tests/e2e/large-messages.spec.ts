@@ -1,10 +1,67 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { createConnection, createServer, type Socket } from "node:net";
 import * as path from "node:path";
 import type { TcpStatus } from "../../src/types/ipc";
 import { test, expect } from "./electron-fixtures";
+
+test("imports and exports distinct long originals with identical previews only once", async ({
+  electronApp,
+  testUserData,
+  window,
+}) => {
+  const prefix = "x".repeat(300 * 1024);
+  const records = ["A", "B"].map((suffix, index) => ({
+    timestamp: "2026-10-15T06:21:26.613Z",
+    logger: "batch",
+    message: prefix + suffix,
+    markColor: index === 0 ? "#dd0000" : "#00dd00",
+  }));
+  const input = path.join(testUserData, "originals.ndjson");
+  const output = path.join(testUserData, "export.ndjson");
+  await writeFile(
+    input,
+    [...records, ...records].map((row) => JSON.stringify(row)).join("\n"),
+  );
+  await expect(window.locator("#splash-screen")).toHaveCount(0);
+  await electronApp.evaluate(
+    ({ BrowserWindow, dialog }, paths) => {
+      BrowserWindow.getFocusedWindow = () =>
+        BrowserWindow.getAllWindows()[0] ?? null;
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [paths.input],
+      });
+      dialog.showSaveDialog = async () => ({
+        canceled: false,
+        filePath: paths.output,
+      });
+      BrowserWindow.getFocusedWindow()!.webContents.send("menu:cmd", {
+        type: "open-files",
+      });
+    },
+    { input, output },
+  );
+  await expect(window.locator("#countTotal")).toHaveText("2");
+  await electronApp.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getFocusedWindow()!.webContents.send("menu:cmd", {
+      type: "export-view",
+    }),
+  );
+  await expect
+    .poll(async () => (await readdir(testUserData)).includes("export.ndjson"))
+    .toBe(true);
+  const rows = (await readFile(output, "utf8"))
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { message: string; markColor: string });
+  const identity = (row: { message: string; markColor: string }) => [
+    createHash("sha256").update(row.message).digest("hex"),
+    row.markColor,
+  ];
+  expect(rows.map(identity)).toEqual(records.map(identity));
+});
 
 for (const source of ["tcp", "file"] as const) {
   test(`preserves a complete large JSON message through ${source}, full view and clear`, async ({

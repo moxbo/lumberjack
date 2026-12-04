@@ -53,6 +53,8 @@ export interface LogEntry {
   _fullMessage?: string;
   /** Window-owned reference to the complete original retained on disk. */
   _payloadRef?: string;
+  /** Retained previews carry the compact signature computed from the original. */
+  signature?: string;
   _payloadMdcTruncated?: boolean;
   _messageSize?: number;
   /** Flag indicating this entry was truncated for display */

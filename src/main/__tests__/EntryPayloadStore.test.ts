@@ -10,6 +10,7 @@ import { MAX_ENTRY_PAYLOAD_BYTES } from "../../utils/entryLimits";
 import { estimatePayloadBytes } from "../../utils/estimatePayloadBytes";
 import { InMemoryLogRepository } from "../../store/paged/InMemoryLogRepository";
 import { loadFullEntry } from "../../utils/entryPayload";
+import { compactEntrySignature } from "../../utils/signature";
 
 vi.mock("electron-log/main", () => ({
   default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -48,6 +49,20 @@ describe("EntryPayloadStore", () => {
     expect(await store.retain(owner, entry)).toBe(entry);
     expect(await readdir(directory)).toEqual([]);
     expect(owner.listenerCount("destroyed")).toBe(0);
+  });
+
+  it("carries the original identity through identical previews without using the payload reference", async () => {
+    const owner = new Owner();
+    const prefix = "x".repeat(128 * 1024);
+    const originals = ["A", "B", "A"].map((suffix) =>
+      toEntry({ message: prefix + suffix, logger: "orders" }, "", "jobs.log"),
+    );
+    const previews = await store.prepare(owner, originals);
+    expect(new Set(previews.map((e) => e.message)).size).toBe(1);
+    expect(new Set(previews.map((e) => e._payloadRef)).size).toBe(3);
+    const keys = previews.map(compactEntrySignature);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys).toEqual(originals.map(compactEntrySignature));
   });
 
   it("stores originals exceeding the queue budget losslessly and queues only their previews", async () => {

@@ -93,6 +93,10 @@ Only their display previews are shortened. Select **Full / Vollständig** in the
 entry details to load the complete message; copying and exporting also use the
 original rather than its preview.
 
+File and HTTP imports distinguish messages by their full content, even when two
+previews and lengths are identical. Exact duplicates from the same source are
+still skipped; repeated raw TCP events are still kept.
+
 Large originals are stored compressed on disk, while the list keeps lightweight
 previews and references. **Clear Logs** and closing the window delete the
 associated originals. Content discarded by older versions cannot be recovered;

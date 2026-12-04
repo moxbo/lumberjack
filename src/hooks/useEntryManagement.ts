@@ -2,7 +2,13 @@
  * Persists canonical log entries in IndexedDB and keeps only sortable metadata
  * in renderer state.
  */
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { LoggingStore } from "../store/loggingStore";
 import {
   pagedLogRepository,
@@ -17,6 +23,7 @@ import { clearTimestampParseCache, compareByTimestampId } from "../utils/sort";
 import {
   compactEntrySignature,
   isElasticSource,
+  legacyCompactEntrySignature,
   legacyEntrySignature,
   shouldDeduplicateSource,
 } from "../utils/entryUtils";
@@ -95,12 +102,18 @@ export function useEntryManagement({
   );
   const initialUsesPagedStorage = pagedLogRepository.isAvailable();
   const usesPagedStorage = true;
-  const marksMapRef = useRef(marksMap);
-  marksMapRef.current = marksMap;
-  const hasLegacyMarksRef = useRef(false);
-  hasLegacyMarksRef.current = Object.keys(marksMap).some(
-    (signature) => !signature.startsWith("v2:"),
-  );
+  const markLookup = useMemo(() => {
+    const keys = Object.keys(marksMap);
+    return {
+      marks: marksMap,
+      hasV2: keys.some((key) => key.startsWith("v2:")),
+      hasText: keys.some(
+        (key) => !key.startsWith("v2:") && !key.startsWith("v3:"),
+      ),
+    };
+  }, [marksMap]);
+  const markLookupRef = useRef(markLookup);
+  markLookupRef.current = markLookup;
   const projectionBridgeRef = externalBridgeRef ?? { current: null };
   const metadataByIdRef = useRef<Array<PagedEntryMetadata | undefined>>([]);
   const publishedMetadataCountRef = useRef(0);
@@ -305,16 +318,25 @@ export function useEntryManagement({
       }
 
       const legacyMarkedSignatures: Array<string | undefined> = [];
+      const { marks, hasV2, hasText } = markLookupRef.current;
       for (let index = 0; index < accepted.length; index++) {
         const entry = accepted[index]!;
         entry.raw = null;
-        let mark = marksMapRef.current[entry.signature];
-        if (!mark && hasLegacyMarksRef.current) {
-          const legacySignature = legacyEntrySignature(entry);
-          mark = marksMapRef.current[legacySignature];
-          if (mark) legacyMarkedSignatures[index] = legacySignature;
+        let key: string = entry.signature;
+        if (
+          !marks[key] &&
+          hasV2 &&
+          (key.startsWith("v3:") || entry._payloadRef)
+        ) {
+          key = legacyCompactEntrySignature(entry);
         }
-        if (mark) entry._mark = mark;
+        if (!marks[key] && hasText) {
+          key = legacyEntrySignature(entry);
+        }
+        if (marks[key]) {
+          entry._mark = marks[key];
+          if (key !== entry.signature) legacyMarkedSignatures[index] = key;
+        }
       }
 
       const ids = await repository.putMany(accepted, {

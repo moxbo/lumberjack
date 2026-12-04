@@ -41,6 +41,7 @@ vi.mock("preact/hooks", () => ({
     ];
   },
   useCallback: <T>(callback: T) => callback,
+  useMemo: <T>(compute: () => T) => compute(),
   useEffect: (effect: () => () => void) => {
     const index = hooks.cursor++;
     if (!(index in hooks.slots)) {
@@ -81,9 +82,10 @@ vi.mock("../../utils/logger", () => ({
 function render(
   ingestionLimits?: Partial<IngestionLimits>,
   liveEntryLimit = DEFAULT_LIVE_ENTRY_LIMIT,
+  marksMap: Record<string, string> = {},
 ) {
   hooks.cursor = 0;
-  return useEntryManagement({ marksMap: {}, ingestionLimits, liveEntryLimit });
+  return useEntryManagement({ marksMap, ingestionLimits, liveEntryLimit });
 }
 
 function input(timestamp: number, message = `message-${timestamp}`) {
@@ -352,6 +354,31 @@ describe("getMetadataPublishDelay", () => {
   });
 
   describe("useEntryManagement publications", () => {
+    it("keeps different long messages and deduplicates exact repeats within and across batches", async () => {
+      const hook = render();
+      const prefix = "x".repeat(12 * 1024);
+      const [a, b, c] = ["A", "B", "C"].map((suffix) =>
+        input(42, prefix + suffix),
+      );
+      await expect(hook.appendEntriesAsync([a, b, a])).resolves.toBe(2);
+      await expect(hook.appendEntriesAsync([b, c, a])).resolves.toBe(1);
+      const rows = await hook.repository.getPayloads([1, 2, 3]);
+      expect([...rows.values()].map((row) => row.message)).toEqual([
+        prefix + "A",
+        prefix + "B",
+        prefix + "C",
+      ]);
+    });
+
+    it("restores a v2 prefix-based mark without using it for new deduplication", async () => {
+      const oldKey = "v2:5cd6f6cd85ac6c5554cfc16ae4b8fb11";
+      const hook = render(undefined, undefined, { [oldKey]: "blue" });
+      await hook.appendEntriesAsync([input(42, "x".repeat(12 * 1024) + "A")]);
+      expect(hook.getMetadata(1)?._mark).toBe("blue");
+      expect(hook.getMetadata(1)?.signature).not.toBe(oldKey);
+      expect(hook.getIdsBySignature(oldKey)).toBe(1);
+    });
+
     it("publishes stable snapshots and preserves metadata/signature lookups", async () => {
       let hook = render();
       const empty = hook.entries;

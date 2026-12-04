@@ -4,65 +4,27 @@
 
 import { compareByTimestampId } from "./sort";
 import { compactEntrySignature } from "./signature";
-export { compactEntrySignature, legacyEntrySignature } from "./signature";
+export {
+  compactEntrySignature,
+  legacyCompactEntrySignature,
+  legacyEntrySignature,
+} from "./signature";
 
 // Cache für Entry-Signaturen - reduziert String-Operationen bei wiederholten Aufrufen
 // WeakMap ermöglicht automatische Garbage Collection wenn Entries entfernt werden
 const signatureCache = new WeakMap<object, string>();
-const mergeSignatureCache = new WeakMap<object, string>();
 
-// Max message length for signatures to avoid memory issues with very large messages
-const MAX_SIG_MSG_LENGTH = 10 * 1024; // 10 KB
-
-/**
- * Entry signature for deduplication (without _id, since that's assigned later)
- * Uses _fullMessage if available (for truncated entries) to ensure unique signatures
- * even when messages share the same truncated prefix.
- * For very large messages, uses prefix + length to avoid memory issues.
- */
+/** Deduplication is scoped to the source even when mark signatures are shared. */
 export function entrySignatureForMerge(e: any): string {
   if (!e) return "";
-  if (typeof e.signature === "string") {
-    const src = e?.source != null ? String(e.source) : "";
-    return `${e.signature}|${src}`;
-  }
-
-  // Check cache first
-  const cached = mergeSignatureCache.get(e);
-  if (cached !== undefined) return cached;
-
-  const ts = e?.timestamp != null ? String(e.timestamp) : "";
-  const lg = e?.logger != null ? String(e.logger) : "";
-  // Use _fullMessage (original before truncation) if available, otherwise use message
-  let msg =
-    e?._fullMessage != null
-      ? String(e._fullMessage)
-      : e?.message != null
-        ? String(e.message)
-        : "";
-
-  // For very large messages, use prefix + length to create unique but memory-efficient signature
-  if (msg.length > MAX_SIG_MSG_LENGTH) {
-    msg = msg.substring(0, MAX_SIG_MSG_LENGTH) + `[len:${msg.length}]`;
-  }
-
-  const src = e?.source != null ? String(e.source) : "";
-  const result = `${ts}|${lg}|${msg}|${src}`;
-
-  // Cache the result
-  if (typeof e === "object") {
-    mergeSignatureCache.set(e, result);
-  }
-
-  return result;
+  return `${entrySignature(e)}|${String(e.source ?? "")}`;
 }
 
 /**
  * Entry signature for marking (more concise, used for marks persistence)
  * For Elasticsearch entries, includes source (which contains document ID) to avoid
  * false deduplication of entries with same timestamp/logger/message.
- * Uses _fullMessage if available (for truncated entries) to ensure unique signatures.
- * For very large messages, uses prefix + length to avoid memory issues.
+ * Retained previews carry the signature of their complete original.
  */
 export function entrySignature(e: any): string {
   if (!e) return "";

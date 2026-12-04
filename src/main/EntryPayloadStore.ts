@@ -10,6 +10,7 @@ import { createGzip, gunzip } from "node:zlib";
 import type { LogEntry } from "../types/ipc";
 import { MESSAGE_PREVIEW_LENGTH } from "../utils/entryLimits";
 import { estimatePayloadBytes } from "../utils/estimatePayloadBytes";
+import { compactEntrySignature } from "../utils/signature";
 import { textChunks } from "../utils/textChunks";
 import type { ExportOwner } from "./ExportFileService";
 import { truncateEntryForRenderer } from "./util/logEntryUtils";
@@ -153,6 +154,7 @@ export class EntryPayloadStore {
         ? fullMessage.slice(0, MESSAGE_PREVIEW_LENGTH) + "\u2026"
         : fullMessage;
     const preview: LogEntry = {
+      signature: compactEntrySignature(entry),
       timestamp: entry.timestamp,
       level: entry.level?.slice(0, 8192),
       logger: entry.logger?.slice(0, 8192),
