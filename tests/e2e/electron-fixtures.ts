@@ -40,14 +40,16 @@ export const test = base.extend<{
     }
   },
   electronApp: async ({ testUserData, appRoot: projectRoot }, use) => {
-    const mainPath = path.join(projectRoot, "dist-main/main.cjs");
-
-    // Verify the main entry point exists
-    if (!fs.existsSync(mainPath)) {
-      throw new Error(
-        `Main entry point not found: ${mainPath}\n` +
-          "Run 'npm run prebuild' to build the application first.",
-      );
+    for (const artifact of [
+      "dist-main/main.cjs",
+      "release/app/dist/preload/preload.js",
+      "release/app/dist/renderer/index.html",
+    ]) {
+      if (!fs.existsSync(path.join(projectRoot, artifact))) {
+        throw new Error(
+          `Missing ${artifact}. Run 'npm run build:prod' before the Electron tests.`,
+        );
+      }
     }
 
     // Detect CI environment
@@ -74,6 +76,7 @@ export const test = base.extend<{
       env: {
         ...process.env,
         NODE_ENV: "test",
+        VITE_DEV_SERVER_URL: "",
         LUMBERJACK_E2E_TEST: "1",
         LUMBERJACK_E2E_USER_DATA: testUserData,
         PORTABLE_EXECUTABLE_DIR: "",

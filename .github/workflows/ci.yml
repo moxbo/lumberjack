@@ -33,6 +33,8 @@ jobs:
       - run: npm ci
       - run: npx prettier --check .
       - run: npx eslint src --ext .ts,.tsx
+      - name: Typecheck
+        run: npx --no-install tsc -p tsconfig.json --noEmit
   test:
     name: Unit Tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -71,3 +73,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:prod
+      - name: Install Linux display dependencies
+        run: npx --no-install playwright install-deps chromium
+      - name: Smoke-test the built Electron app
+        run: xvfb-run -a npx --no-install playwright test tests/e2e/refactored-data-flow.spec.ts

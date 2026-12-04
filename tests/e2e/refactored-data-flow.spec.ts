@@ -1,6 +1,7 @@
 import { test, expect } from "./electron-fixtures";
 import { readFile, writeFile, readdir } from "node:fs/promises";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { ElectronApplication } from "@playwright/test";
 
 async function sendMenu(electronApp: ElectronApplication, type: string) {
@@ -15,7 +16,16 @@ test("imports paged rows, filters and streams the current view in every format",
   electronApp,
   window,
   testUserData,
+  appRoot,
 }) => {
+  await expect(window).toHaveURL(
+    pathToFileURL(path.join(appRoot, "release/app/dist/renderer/index.html"))
+      .href,
+  );
+  expect(
+    await window.evaluate(() => typeof globalThis.window.api?.onMenu),
+    "built preload exposes the menu bridge",
+  ).toBe("function");
   const entries = Array.from({ length: 600 }, (_, index) => ({
     timestamp: new Date(1_700_000_000_000 + index).toISOString(),
     level: index % 2 === 0 ? "INFO" : "ERROR",

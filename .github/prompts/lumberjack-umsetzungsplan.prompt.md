@@ -4,9 +4,9 @@ description: "Priorisierte, einzeln beauftragbare Verbesserungen für Lumberjack
 
 # Lumberjack: Umsetzungsplan für Copilot
 
-**Arbeitsstand (04.12.2026):** **K1** und **K2** sind umgesetzt: Deduplizierung berücksichtigt den vollständigen Nachrichtentext; der Datei-Watcher erkennt ersetzte Dateien anhand ihrer Identität. Die ursprünglichen Befunde stehen unten zum Vergleich. Als Nächstes **K3** (Einstellungswerte) und **Q1** (CI) unabhängig bearbeiten. [Rust](#architekturentscheidung-rust) zuerst für große Dateiimporte (RS1), danach für die seitenweise Nachrichtensuche (RS3) prüfen. Beides geht ohne Wechsel von Electron zu Tauri.
+**Arbeitsstand (04.12.2026):** **K1, K2, K3 und Q1** sind umgesetzt: vollständige Nachrichtenidentität, Erkennung ersetzter Dateien, einheitliche Einstellungswerte und ein Desktop-Test im regulären Buildjob. Nächstes offenes Paket: **R1** (Menüvertrag). [Rust](#architekturentscheidung-rust) zuerst für große Dateiimporte (RS1), danach für die seitenweise Nachrichtensuche (RS3) prüfen. Beides geht ohne Wechsel von Electron zu Tauri.
 
-**Auftrag für Copilot:** Bearbeite genau die angegebene Paket-ID, beispielsweise „Setze K3 um“. Ist keine ID angegeben, beginne mit dem ersten noch offenen Paket. Prüfe den Befund am aktuellen Stand. Schreibe bei einem Fehler zuerst den Regressionstest; sichere bei einem Refactoring zuerst das bestehende Verhalten ab. Pro Paket ein reviewbarer PR. Nenne zum Schluss das erreichte Abnahmekriterium und offene Grenzen. Ist das Problem bereits gelöst, belege das, statt nochmals umzubauen.
+**Auftrag für Copilot:** Bearbeite genau die angegebene Paket-ID, beispielsweise „Setze R1 um“. Ist keine ID angegeben, beginne mit dem ersten noch offenen Paket. Prüfe den Befund am aktuellen Stand. Schreibe bei einem Fehler zuerst den Regressionstest; sichere bei einem Refactoring zuerst das bestehende Verhalten ab. Pro Paket ein reviewbarer PR. Nenne zum Schluss das erreichte Abnahmekriterium und offene Grenzen. Ist das Problem bereits gelöst, belege das, statt nochmals umzubauen.
 
 ## Grundlage der Empfehlungen
 
@@ -34,17 +34,11 @@ Stand: `5355412`, 28.11.2026. Inventarisiert wurden alle 454 versionierten Datei
 
 ### K3 · Einen verbindlichen Satz von Einstellungswerten und Einheiten verwenden
 
-**Befund:** Der [Main-Service](../../src/services/SettingsService.ts#L20-L60) startet mit TCP-Port `4445` und HTTP-Pollintervall `5` Sekunden. Das [Formular](../../src/utils/settingsForm.ts#L19-L30) setzt bei fehlenden Werten **beides auf `5000`**; der [Formulartest](../../src/utils/__tests__/settingsForm.test.ts#L5-L19) schreibt das sogar fest. Daneben existiert ein [Settings-Schema](../../src/utils/settings.ts#L21-L55) mit anderen Namen und Grenzen. Das betrifft insbesondere leere oder unvollständige Einstellungen, nicht jede bestehende Installation.
-
-**Auftrag:** Die produktiven Defaults in ein prozessunabhängiges Modul ziehen. Formular, Main und tatsächlich verwendete Schema-/Migrationspfade daraus ableiten. Im Code Sekunden und Millisekunden benennen (`intervalSec`/`intervalMs`) und nur an der Transportgrenze umrechnen. Gültige gespeicherte Werte nicht überschreiben.
-
-**Abnahme:** Frisches Profil, fehlendes einzelnes Feld und Laden → Speichern ohne Änderung ergeben im Main und im Formular dieselben Werte (`4445`, `5 s`). Ein explizit gespeichertes Intervall und ein benutzerdefinierter Port überstehen den Rundlauf unverändert.
+**Umgesetzt:** [Main, Formular und Schema teilen sich die Vorgaben](../../src/constants/settings.ts): TCP `4445`, HTTP-Intervall `5 s`. Nur der alte Schlüssel `httpInterval` wird von Millisekunden auf Sekunden umgerechnet (mindestens eine Sekunde); ein vorhandenes `httpPollInterval` bleibt in Sekunden. [Rundlauftests](../../src/services/__tests__/SettingsService.test.ts) prüfen frische, unvollständige und migrierte Profile sowie eigene Werte beim erneuten Öffnen.
 
 ### Q1 · In PRs den kompilierten Desktop-Pfad prüfen
 
-**Befund:** Die [reguläre CI](../../.github/workflows/ci.yml#L21-L73) prüft Format, ESLint, Vitest auf drei Betriebssystemen und den Build. Ein expliziter Typecheck und ein normaler Electron-E2E-Lauf fehlen dort. [`test:e2e`](../../package.json#L21-L34) baut nur `prebuild`, nicht den Renderer; vorhandene lokale Artefakte können diesen Unterschied verdecken.
-
-**Auftrag und Abnahme:** `tsc -p tsconfig.json --noEmit` in die bestehende CI aufnehmen. Nach **einem** vollständigen `build:prod` einen kleinen Playwright-Test ausführen, der tatsächlich importiert, filtert und die exportierte Datei prüft – [dieser Test existiert bereits](../../tests/e2e/refactored-data-flow.spec.ts). Auf Linux unter Xvfb und mit der vorhandenen isolierten Electron-Fixture laufen lassen. Der Lauf muss aus einem frischen Checkout ohne `dist*` gelingen und bei kaputtem Preload fehlschlagen. Docker-Integration und Performance-Board bleiben getrennt. Bei neuen Pflichtjobs die [Namensliste der Release-Prüfung](../../scripts/release-checks.mjs#L17-L30) mitpflegen.
+**Umgesetzt:** Die [reguläre CI](../../.github/workflows/ci.yml) prüft die Typen und führt nach einem `build:prod` unter Xvfb den [Desktop-Test](../../tests/e2e/refactored-data-flow.spec.ts) in einem isolierten Profil aus. Er prüft die gebaute Oberfläche samt Preload-Bridge, Import, Filter, tatsächliche Exportdateien und gespeicherte Einstellungen. Die Namen der Release-Pflichtjobs bleiben unverändert.
 
 ## Priorität 2 – Lesbarkeit an konkreten Schnittstellen verbessern
 
