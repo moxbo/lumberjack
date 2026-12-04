@@ -34,7 +34,6 @@ const options = (overrides: Partial<FilterOptions> = {}): FilterOptions => ({
   onlyMarked: false,
   dcFilterEnabled: false,
   dcFilterEntries: [],
-  timeFilterEnabled: false,
   navigationSearch: "needle",
   ...overrides,
 });
@@ -285,7 +284,7 @@ describe("worker progressive message protocol", () => {
     ]);
   });
 
-  it("uses the index with enabled but empty time/DC filters, as in the default UI", async () => {
+  it("uses the index with enabled but empty DC filters, as in the default UI", async () => {
     hasMessageIndex = true;
     const pages = await indexRecords([projection(1), projection(2, "other")]);
     autoPage = () => pages;
@@ -296,7 +295,6 @@ describe("worker progressive message protocol", () => {
           filter: { level: "ALL", logger: "", thread: "", message: "needle" },
           dcFilterEnabled: true,
           dcFilterEntries: [{ key: "service", value: "app", active: false }],
-          timeFilterEnabled: true,
           navigationSearch: "",
         }),
       }),
@@ -860,12 +858,6 @@ describe("worker progressive message protocol", () => {
     {
       options: options({
         filter: { level: "ERROR", logger: "", thread: "", message: "" },
-      }),
-    },
-    {
-      options: options({
-        timeFilterEnabled: true,
-        timeFilterFrom: "2027-01-01",
       }),
     },
     {

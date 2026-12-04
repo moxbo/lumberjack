@@ -222,7 +222,6 @@ class FilterService {
             rejectedByLogger: 0,
             rejectedByThread: 0,
             rejectedByMessage: 0,
-            rejectedByTime: 0,
             rejectedByDC: 0,
           },
         });

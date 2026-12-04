@@ -3,7 +3,6 @@
  * Shows DC-filter status, Elasticsearch loading progress, load-more button, and loaded count
  */
 import { DiagnosticContextFilter } from "../../store/dcFilter";
-import { TimeFilter } from "../../store/timeFilter";
 
 interface ElasticStatusBarProps {
   esBusy: boolean;
@@ -36,18 +35,8 @@ export function ElasticStatusBar({
   const dcActive = dcEntries.filter((e) => e.active).length;
   const dcEnabled = DiagnosticContextFilter.isEnabled() && dcActive > 0;
 
-  // Time filter / ES status
-  let showEsActive = false;
-  try {
-    const s = TimeFilter.getState();
-    showEsActive = !!(
-      s &&
-      s.enabled &&
-      (esBusy || esElasticCountAll > 0 || esPitSessionId)
-    );
-  } catch {
-    // ignore
-  }
+  const showEsActive =
+    esBusy || esElasticCountAll > 0 || esPitSessionId !== null;
 
   return (
     <div

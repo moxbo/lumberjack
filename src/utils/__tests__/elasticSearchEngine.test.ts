@@ -32,6 +32,44 @@ function createDeps(
 }
 
 describe("executeElasticSearch", () => {
+  it.each([
+    { mode: "relative", duration: "15m" },
+    { mode: "absolute", from: "2026-01-01T10:00", to: "2026-01-01T11:00" },
+  ])(
+    "sends the query range and chosen time field on every page: %j",
+    async (form) => {
+      const deps = createDeps(async (batch) => batch.length);
+      deps.search = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          entries: [{ message: "first" }],
+          hasMore: true,
+          nextSearchAfter: ["one"],
+          pitSessionId: "pit",
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          entries: [{ message: "second" }],
+          hasMore: false,
+        });
+      await executeElasticSearch(
+        { ...form, timestampField: "event.created" },
+        "append",
+        deps,
+      );
+      const { mode, ...range } = form;
+      expect(deps.search).toHaveBeenCalledTimes(2);
+      for (const [options] of vi.mocked(deps.search).mock.calls) {
+        expect(options).toMatchObject({
+          ...range,
+          timestampField: "event.created",
+        });
+        if (mode === "relative") expect(options.from).toBeUndefined();
+        else expect(options.duration).toBeUndefined();
+      }
+    },
+  );
   it("does not finish or count entries before persistence completes", async () => {
     let release!: (count: number) => void;
     const persisted = new Promise<number>((resolve) => {

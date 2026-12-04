@@ -23,7 +23,6 @@ import {
   elasticClosePit as typedElasticClosePit,
   patchSettings,
 } from "../utils/typedApi";
-import { TimeFilter } from "../store/timeFilter";
 import {
   assertElasticPaginationProgress,
   ElasticPaginationStalledError,
@@ -238,65 +237,6 @@ export function useElasticSearch({
           logger.warn("elasticClosePit before new search failed:", e as any);
         }
         setEsPitSessionId(null);
-      }
-
-      // Zeitfilter-Anpassung abhängig von loadMode
-      try {
-        if (loadMode === "replace") {
-          if (formVals.mode === "relative" && formVals.duration) {
-            TimeFilter.setRelative(formVals.duration);
-            TimeFilter.setEnabled(true);
-          } else if (formVals.mode === "absolute") {
-            const from = formVals.from || undefined;
-            const to = formVals.to || undefined;
-            if (from || to) {
-              TimeFilter.setAbsolute(from, to);
-              TimeFilter.setEnabled(true);
-            } else {
-              TimeFilter.reset();
-            }
-          }
-        } else {
-          const state = TimeFilter.getState();
-          const wasEnabled = state && state.enabled;
-          if (formVals.mode === "absolute" && wasEnabled) {
-            const curFrom: string | null = state.from ?? null;
-            const curTo: string | null = state.to ?? null;
-            const newFrom: string | null = (formVals.from || "").trim() || null;
-            const newTo: string | null = (formVals.to || "").trim() || null;
-            const parseMs = (s: string | null) => {
-              if (!s) return NaN;
-              const ms = Date.parse(s);
-              return isNaN(ms) ? NaN : ms;
-            };
-            const minIso = (
-              a: string | null,
-              b: string | null,
-            ): string | undefined => {
-              const am = parseMs(a);
-              const bm = parseMs(b);
-              if (isNaN(am)) return b || undefined;
-              if (isNaN(bm)) return a || undefined;
-              return am <= bm ? a || undefined : b || undefined;
-            };
-            const maxIso = (
-              a: string | null,
-              b: string | null,
-            ): string | undefined => {
-              const am = parseMs(a);
-              const bm = parseMs(b);
-              if (isNaN(am)) return b || undefined;
-              if (isNaN(bm)) return a || undefined;
-              return am >= bm ? a || undefined : b || undefined;
-            };
-            const unionFrom = minIso(curFrom, newFrom);
-            const unionTo = maxIso(curTo, newTo);
-            TimeFilter.setAbsolute(unionFrom, unionTo);
-            TimeFilter.setEnabled(true);
-          }
-        }
-      } catch (e) {
-        logger.warn("TimeFilter update (Elastic) failed:", e);
       }
 
       await withBusy(async () => {

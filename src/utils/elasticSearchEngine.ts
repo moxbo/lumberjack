@@ -117,6 +117,7 @@ export async function executeElasticSearch(
     duration: formVals.mode === "relative" ? formVals.duration : undefined,
     from: formVals.mode === "absolute" ? formVals.from : undefined,
     to: formVals.mode === "absolute" ? formVals.to : undefined,
+    timestampField: formVals.timestampField || undefined,
     application_name: formVals.application_name,
     logger: formVals.logger,
     level: formVals.level,

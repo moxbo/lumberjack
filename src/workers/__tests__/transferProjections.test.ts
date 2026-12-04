@@ -53,7 +53,6 @@ function options(overrides: Partial<FilterOptions> = {}): FilterOptions {
     onlyMarked: false,
     dcFilterEnabled: false,
     dcFilterEntries: [],
-    timeFilterEnabled: false,
     ...overrides,
   };
 }
@@ -348,7 +347,7 @@ describe("transferProjections – handleTransferProjections", () => {
       expect(result.filteredIndices).toEqual([1, 3]);
     });
 
-    it("time filter works on transferred records", () => {
+    it("keeps Elastic hits from different query windows in chronological order", () => {
       const records = [
         projection(1, {
           source: "elastic://logs",
@@ -364,15 +363,8 @@ describe("transferProjections – handleTransferProjections", () => {
         }),
       ];
       const normalized = records.map(normalizeProjection);
-      const result = filterProjectionPages(
-        [normalized],
-        options({
-          timeFilterEnabled: true,
-          timeFilterFrom: "2026-01-01T12:00:00Z",
-          timeFilterTo: "2026-01-02T12:00:00Z",
-        }),
-      );
-      expect(result.filteredIndices).toEqual([2]);
+      const result = filterProjectionPages([normalized], options({}));
+      expect(result.filteredIndices).toEqual([1, 2, 3]);
     });
 
     it("DC filter works on transferred records", () => {

@@ -8,9 +8,6 @@ export interface FilterOptions {
   onlyMarked: boolean;
   dcFilterEnabled: boolean;
   dcFilterEntries: DcFilterEntry[];
-  timeFilterEnabled: boolean;
-  timeFilterFrom?: string;
-  timeFilterTo?: string;
 }
 
 /** Navigation finds matches within the filtered view without removing rows. */
@@ -27,7 +24,6 @@ export interface FilterStats {
   rejectedByLogger: number;
   rejectedByThread: number;
   rejectedByMessage: number;
-  rejectedByTime: number;
   rejectedByDC: number;
 }
 

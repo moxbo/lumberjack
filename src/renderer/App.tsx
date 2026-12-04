@@ -18,7 +18,7 @@ import { LoggingStore } from "../store/loggingStore";
 import type { CanonicalLogEntry } from "../store/paged";
 import { canonicalDcKey, DiagnosticContextFilter } from "../store/dcFilter";
 import { DragAndDropManager } from "../utils/dnd";
-import { TimeFilter } from "../store/timeFilter";
+import { logTimestampMs } from "../utils/logTimestamp";
 import { lazy, Suspense } from "preact/compat";
 import {
   getSettings,
@@ -87,7 +87,7 @@ import {
   useHttpPollCountdown,
   useContextMenuActions,
   useElasticSearch,
-  useTimeFilterDialog,
+  useElasticQueryDialog,
 } from "../hooks";
 import { useStableCallback } from "../hooks/useStableCallback";
 import type { ProjectionBridge } from "../workers/projectionBridge";
@@ -362,24 +362,13 @@ export default function App(): JSX.Element {
       } catch {}
     };
   }, []);
-  // re-render trigger for Time filter changes
-  const [timeVersion, setTimeVersion] = useState<number>(0);
-  useEffect(() => {
-    const off = TimeFilter.onChange(() => setTimeVersion((v) => v + 1));
-    return () => {
-      try {
-        if (typeof off === "function") off();
-      } catch {}
-    };
-  }, []);
-
   // Neuer Dialog-State für DC-Filter
   const [showDcDialog, setShowDcDialog] = useState<boolean>(false);
   // TraceTimeline Dialog-State
   const [showTraceTimeline, setShowTraceTimeline] = useState<boolean>(false);
   const [traceTimelineId, setTraceTimelineId] = useState<string>("");
 
-  // Zeit-Filter Dialog + Filter-Historien (extrahiert in useTimeFilterDialog).
+  // Elasticsearch-Abfrage und Verlauf.
   // getLastEsForm liest die letzte Elastic-Suche (Eigentum von useElasticSearch)
   // lazy über einen Ref, damit dieser Hook vor useElasticSearch laufen kann.
   const lastEsFormRef = useRef<ElasticFormState | null>(null);
@@ -388,8 +377,8 @@ export default function App(): JSX.Element {
     setShowTimeDialog,
     timeForm,
     setTimeForm,
-    openTimeFilterDialog,
-    clearTimeFilter,
+    openElasticDialog,
+    resetQueryForm,
     histAppName,
     setHistAppName,
     histEnvironment,
@@ -397,7 +386,7 @@ export default function App(): JSX.Element {
     histIndex,
     setHistIndex,
     addToHistory,
-  } = useTimeFilterDialog({
+  } = useElasticQueryDialog({
     showAlert,
     t,
     getLastEsForm: () => lastEsFormRef.current,
@@ -715,7 +704,7 @@ export default function App(): JSX.Element {
     },
   });
 
-  // Letzte Elastic-Suche für useTimeFilterDialog (lazy) verfügbar machen.
+  // Letzte Elastic-Suche für den Abfragedialog verfügbar machen.
   lastEsFormRef.current = lastEsForm;
 
   // HTTP polling helper state – countdown extracted into useHttpPollCountdown.
@@ -822,11 +811,7 @@ export default function App(): JSX.Element {
   const dcFilterActive =
     DiagnosticContextFilter.isEnabled() &&
     DiagnosticContextFilter.getState().entries.some((entry) => entry.active);
-  const filterIsActive =
-    standardFilterActive ||
-    onlyMarked ||
-    dcFilterActive ||
-    TimeFilter.isEnabled();
+  const filterIsActive = standardFilterActive || onlyMarked || dcFilterActive;
   const queryActive = filterIsActive || !!search.trim();
   const baseViewKey = useMemo(
     () =>
@@ -834,7 +819,6 @@ export default function App(): JSX.Element {
         stdFiltersEnabled,
         filter,
         dcVersion,
-        timeVersion,
         onlyMarked,
         markedSignatures: onlyMarked ? Object.keys(marksMap).sort() : [],
         entryGeneration,
@@ -844,7 +828,6 @@ export default function App(): JSX.Element {
       stdFiltersEnabled,
       filter,
       dcVersion,
-      timeVersion,
       onlyMarked,
       onlyMarked ? marksMap : null,
       entryGeneration,
@@ -917,12 +900,6 @@ export default function App(): JSX.Element {
     );
     const dcFilterEnabled = dcState.enabled;
 
-    // Build time filter state from TimeFilter
-    const timeState = TimeFilter.getState();
-    const timeFilterEnabled = timeState.enabled;
-    const timeFilterFrom = timeState.from || undefined;
-    const timeFilterTo = timeState.to || undefined;
-
     if (
       (!filterIsActive && !String(search || "").trim()) ||
       !visibleEntries.length
@@ -942,9 +919,6 @@ export default function App(): JSX.Element {
       onlyMarked,
       dcFilterEnabled,
       dcFilterEntries,
-      timeFilterEnabled,
-      timeFilterFrom,
-      timeFilterTo,
       markedSignatures: onlyMarked ? Object.keys(marksMap).sort() : [],
       navigationSearch: search,
       navigationSearchMode: searchMode,
@@ -962,9 +936,6 @@ export default function App(): JSX.Element {
         onlyMarked,
         dcFilterEnabled,
         dcFilterEntries,
-        timeFilterEnabled,
-        timeFilterFrom,
-        timeFilterTo,
         navigationSearch: search,
         navigationSearchMode: searchMode,
       },
@@ -987,7 +958,6 @@ export default function App(): JSX.Element {
     stdFiltersEnabled,
     filter,
     dcVersion,
-    timeVersion,
     onlyMarked,
     search,
     searchMode,
@@ -1097,7 +1067,6 @@ export default function App(): JSX.Element {
     } catch (error) {
       logger.error("Persisting cleared filter settings failed:", error);
     }
-    TimeFilter.reset();
     DiagnosticContextFilter.reset();
   }, [
     setFilter,
@@ -1901,28 +1870,17 @@ export default function App(): JSX.Element {
     // die Berechnung sonst bei jedem `entries`-Append (bis ~mehrmals/Sekunde)
     // erneut über den kompletten Datensatz laufen und die UI ausbremsen.
     // Daher nur berechnen, wenn der Dialog tatsächlich geöffnet ist.
-    if (!showTimeDialog) {
-      return { firstTs: null as unknown, lastTs: null as unknown };
-    }
-    let minTs: number | null = null;
-    let maxTs: number | null = null;
-    let minRaw: unknown = null;
-    let maxRaw: unknown = null;
-    for (const e of entries) {
-      const raw = e?.timestamp;
-      if (raw == null) continue;
-      const t = new Date(raw as any).getTime();
-      if (isNaN(t)) continue;
-      if (minTs === null || t < minTs) {
-        minTs = t;
-        minRaw = raw;
-      }
-      if (maxTs === null || t > maxTs) {
-        maxTs = t;
-        maxRaw = raw;
+    let firstTs: number | null = null;
+    let lastTs: number | null = null;
+    if (showTimeDialog) {
+      for (const entry of entries) {
+        const ms = logTimestampMs(entry.timestamp);
+        if (ms === null) continue;
+        if (firstTs === null || ms < firstTs) firstTs = ms;
+        if (lastTs === null || ms > lastTs) lastTs = ms;
       }
     }
-    return { firstTs: minRaw, lastTs: maxRaw };
+    return { firstTs, lastTs };
   }, [entries, showTimeDialog]);
 
   const [traceTimelineEntries, setTraceTimelineEntries] = useState<any[]>([]);
@@ -2214,7 +2172,7 @@ export default function App(): JSX.Element {
 
     // Dialogs
     onOpenSettings: () => void openSettingsModal(),
-    onOpenElastic: () => openTimeFilterDialog(),
+    onOpenElastic: openElasticDialog,
     onOpenHelp: () => setShowHelpDlg(true),
     onOpenAlerts: () => setShowAlertsDialog(true),
     onOpenStats: () => setShowStatsDialog(true),
@@ -2499,11 +2457,11 @@ export default function App(): JSX.Element {
             histIndex={histIndex} // NEW: pass histIndex to dialog
             firstTs={entriesTsRange.firstTs}
             lastTs={entriesTsRange.lastTs}
-            onApply={handleElasticApply}
-            onClear={() => {
-              clearTimeFilter();
-              TimeFilter.reset();
+            onApply={(query: ElasticFormState) => {
+              setTimeForm(query);
+              return handleElasticApply(query);
             }}
+            onClear={resetQueryForm}
             onClose={() => setShowTimeDialog(false)}
           />
         </Suspense>
@@ -2634,7 +2592,6 @@ export default function App(): JSX.Element {
             setShowTraceTimeline={setShowTraceTimeline}
             onClearAllFilters={clearAllFilters}
             dcVersion={dcVersion}
-            timeVersion={timeVersion}
             t={t}
           />
         </div>
@@ -2684,7 +2641,7 @@ export default function App(): JSX.Element {
           }}
           addFilterHistory={addFilterHistory}
           onShowDcDialog={() => setShowDcDialog(true)}
-          onShowTimeDialog={openTimeFilterDialog}
+          onShowElasticDialog={openElasticDialog}
           onClearAllFilters={clearAllFilters}
           search={search}
           searchMode={searchMode}
@@ -2930,7 +2887,7 @@ export default function App(): JSX.Element {
                   >
                     ⏵ {t("list.actionStartTcp")}
                   </button>
-                  <button type="button" onClick={openTimeFilterDialog}>
+                  <button type="button" onClick={openElasticDialog}>
                     🔍 {t("list.actionElastic")}
                   </button>
                   <button

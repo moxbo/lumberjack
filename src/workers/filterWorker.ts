@@ -126,8 +126,6 @@ interface NormalizedProjectionFields {
   loggerLower: string;
   threadLower: string;
   messageLower: string;
-  timestampMs: number | null;
-  elasticSource: boolean;
 }
 
 type FilterableEntry = Partial<ProjectionRecord> &
@@ -148,8 +146,6 @@ interface PreparedFilter {
   levelFilter: ReturnType<typeof compileLevelFilter>;
   loggerFilter: string;
   threadFilter: string;
-  fromTs: number | null;
-  toTs: number | null;
   compiledDcFilter: ReturnType<typeof compileDcFilter>;
   messageMatcher: (entry: FilterableEntry) => boolean;
 }
@@ -302,15 +298,8 @@ function emptyStats(): FilterStats {
     rejectedByLogger: 0,
     rejectedByThread: 0,
     rejectedByMessage: 0,
-    rejectedByTime: 0,
     rejectedByDC: 0,
   };
-}
-
-function parseOptionalTimestamp(value?: string): number | null {
-  if (!value) return null;
-  const parsed = new Date(value).getTime();
-  return Number.isNaN(parsed) ? null : parsed;
 }
 
 export function createMessageMatcher(
@@ -346,7 +335,6 @@ export function createMessageMatcher(
 }
 
 export function normalizeProjection(entry: ProjectionRecord): CachedProjection {
-  const timestampMs = new Date(entry.timestamp as string).getTime();
   return {
     ...entry,
     _id: entry.id,
@@ -354,8 +342,6 @@ export function normalizeProjection(entry: ProjectionRecord): CachedProjection {
     loggerLower: String(entry.logger ?? "").toLowerCase(),
     threadLower: String(entry.thread ?? "").toLowerCase(),
     messageLower: String(entry.message ?? "").toLowerCase(),
-    timestampMs: Number.isNaN(timestampMs) ? null : timestampMs,
-    elasticSource: entry.source.startsWith("elastic://"),
   };
 }
 
@@ -482,28 +468,11 @@ function prepareFilter(options: FilterOptions): PreparedFilter {
     levelFilter: compileLevelFilter(options.filter.level),
     loggerFilter: options.filter.logger.toLowerCase(),
     threadFilter: options.filter.thread.toLowerCase(),
-    fromTs: parseOptionalTimestamp(options.timeFilterFrom),
-    toTs: parseOptionalTimestamp(options.timeFilterTo),
     compiledDcFilter: options.dcFilterEnabled
       ? compileDcFilter(options.dcFilterEntries)
       : [],
     messageMatcher: createMessageMatcher(options.filter.message),
   };
-}
-
-function matchesTimeRange(
-  timestamp: unknown,
-  fromTs: number | null,
-  toTs: number | null,
-): boolean {
-  if (fromTs === null && toTs === null) return true;
-  try {
-    const ts = new Date(timestamp as string).getTime();
-    if (Number.isNaN(ts)) return true;
-    return !((fromTs !== null && ts < fromTs) || (toTs !== null && ts > toTs));
-  } catch {
-    return true;
-  }
 }
 
 function entryPasses(
@@ -553,23 +522,6 @@ function entryPasses(
       stats.rejectedByMessage++;
       return false;
     }
-  }
-
-  const isElasticSource =
-    entry.elasticSource ??
-    (typeof entry.source === "string" && entry.source.startsWith("elastic://"));
-  if (
-    isElasticSource &&
-    options.timeFilterEnabled &&
-    !(entry.timestampMs != null
-      ? !(
-          (prepared.fromTs !== null && entry.timestampMs < prepared.fromTs) ||
-          (prepared.toTs !== null && entry.timestampMs > prepared.toTs)
-        )
-      : matchesTimeRange(entry.timestamp, prepared.fromTs, prepared.toTs))
-  ) {
-    stats.rejectedByTime++;
-    return false;
   }
 
   if (
@@ -1095,8 +1047,6 @@ async function runFilter(
     !prepared.loggerFilter &&
     !prepared.threadFilter &&
     !request.options.onlyMarked &&
-    (!request.options.timeFilterEnabled ||
-      (prepared.fromTs === null && prepared.toTs === null)) &&
     prepared.compiledDcFilter.length === 0 &&
     !prepared.navigationSearch;
   if (messageOnly) {

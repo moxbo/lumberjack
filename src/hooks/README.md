@@ -37,7 +37,7 @@ and dialogs in `App.tsx`.
 - `useSettings` owns loading, editing and saving application settings.
   App-specific state such as filter histories and marks is restored through
   its integration callbacks rather than a second settings loader.
-- `useFilterState`, `useTimeFilterDialog` and `useElasticSearch` own filter,
+- `useFilterState`, `useElasticQueryDialog` and `useElasticSearch` own filter,
   history and Elasticsearch interactions.
 - `useLogImport` owns dialog, path-drop and raw-drop imports. It captures the
   data generation before opening the picker or requesting a parse. Clear or
@@ -126,9 +126,10 @@ match flags in a 16 MiB estimated LRU budget. AND/OR/NOT combinations reuse thes
 flags, keyed by page revision and invalidated on dataset changes. Substring
 semantics, per-message Unicode casing and row boundaries are preserved. Only
 stored previews are searched; filtering never hydrates original payload files.
-Active level/logger/thread, mark, time/DC constraints or navigation search retain
-the projection path and its rejection-statistics order. Enabled but empty time/DC
-filters do not disable the compact path.
+Active level/logger/thread, mark, DC constraints or navigation search retain
+the projection path and its rejection-statistics order. Enabled but empty DC
+filters do not disable the compact path. Date ranges belong to the Elasticsearch
+request, not the local filter or its cache identity.
 
 New uncached literals still scan compact message text: this is not an inverted
 full-text index. Navigation search still reads relevant projection pages using

@@ -71,7 +71,6 @@ test("measures IndexedDB full filtering versus reused navigation search", async 
           onlyMarked: false,
           dcFilterEnabled: false,
           dcFilterEntries: [],
-          timeFilterEnabled: false,
           navigationSearch: "",
         };
         const run = (request: PagedFilterRequest) =>

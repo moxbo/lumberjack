@@ -58,7 +58,6 @@ function options(level: string): FilterOptions {
     onlyMarked: false,
     dcFilterEnabled: false,
     dcFilterEntries: [],
-    timeFilterEnabled: false,
   };
 }
 

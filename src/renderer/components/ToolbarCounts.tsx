@@ -43,9 +43,6 @@ function ToolbarCountsComponent({
       (lastFilterStats.rejectedByMessage > 0
         ? `• ${t("filterStats.byMessage", { count: String(lastFilterStats.rejectedByMessage) })}\n`
         : "") +
-      (lastFilterStats.rejectedByTime > 0
-        ? `• ${t("filterStats.byTime", { count: String(lastFilterStats.rejectedByTime) })}\n`
-        : "") +
       (lastFilterStats.rejectedByDC > 0
         ? `• ${t("filterStats.byDC", { count: String(lastFilterStats.rejectedByDC) })}\n`
         : "") +

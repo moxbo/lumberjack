@@ -922,10 +922,7 @@
     "removeFilter": "Filter entfernen",
     "clearAll": "✕ Alle",
     "clearAllTooltip": "Alle Filter löschen",
-    "marked": "Markierte",
-    "time": "Zeit",
-    "timeRelative": "Relativer Zeitraum",
-    "timeAbsolute": "Absoluter Zeitraum"
+    "marked": "Markierte"
   },
   "filterStats": {
     "filtered": "Gefiltert: {{count}} Einträge",
@@ -933,7 +930,6 @@
     "byLogger": "Logger: {{count}}",
     "byThread": "Thread: {{count}}",
     "byMessage": "Message: {{count}}",
-    "byTime": "Zeit: {{count}}",
     "byDC": "DC-Filter: {{count}}",
     "byOnlyMarked": "Nur Markierte: {{count}}"
   },

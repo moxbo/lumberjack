@@ -161,7 +161,6 @@ async function main(): Promise<void> {
       onlyMarked: false,
       dcFilterEnabled: false,
       dcFilterEntries: [] as unknown[],
-      timeFilterEnabled: false,
     };
     const t0 = performance.now();
     // structured clone ≈ JSON-Serialisierung der (winzigen) Optionen
@@ -236,7 +235,6 @@ async function main(): Promise<void> {
     onlyMarked: false,
     dcFilterEnabled: false,
     dcFilterEntries: [],
-    timeFilterEnabled: false,
   });
   const pagedElapsed = performance.now() - pagedStart;
   console.log(

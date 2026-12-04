@@ -36,7 +36,6 @@ function options(overrides: Partial<FilterOptions> = {}): FilterOptions {
     onlyMarked: false,
     dcFilterEnabled: false,
     dcFilterEntries: [],
-    timeFilterEnabled: false,
     ...overrides,
   };
 }
@@ -150,7 +149,7 @@ describe("filterProjectionPages", () => {
     expect(result.stats.rejectedByOnlyMarked).toBe(1);
   });
 
-  it("preserves filter rejection order, Elastic time, and DC semantics", () => {
+  it("applies the same level and DC filters to Elastic and file entries", () => {
     const result = filterProjectionPages(
       [
         [
@@ -158,6 +157,7 @@ describe("filterProjectionPages", () => {
           projection(2, {
             source: "elastic://logs",
             timestamp: "2025-12-31T23:00:00Z",
+            mdc: { tenant: "acme" },
           }),
           projection(3, { mdc: { tenant: "other" } }),
           projection(4, { mdc: { tenant: "acme" } }),
@@ -170,19 +170,16 @@ describe("filterProjectionPages", () => {
           thread: "main",
           message: "message",
         },
-        timeFilterEnabled: true,
-        timeFilterFrom: "2026-01-01T00:00:00Z",
         dcFilterEnabled: true,
         dcFilterEntries: [{ key: "tenant", value: "acme", active: true }],
       }),
     );
 
-    expect(result.filteredIndices).toEqual([4]);
+    expect(result.filteredIndices).toEqual([2, 4]);
     expect(result.stats).toMatchObject({
       total: 4,
-      passed: 1,
+      passed: 2,
       rejectedByLevel: 1,
-      rejectedByTime: 1,
       rejectedByDC: 1,
       rejectedByLogger: 0,
     });

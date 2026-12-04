@@ -225,7 +225,6 @@ const filterCases: Array<{ name: string; opts: FilterOptions }> = [
       onlyMarked: false,
       dcFilterEnabled: false,
       dcFilterEntries: [],
-      timeFilterEnabled: false,
     },
   },
   {
@@ -236,7 +235,6 @@ const filterCases: Array<{ name: string; opts: FilterOptions }> = [
       onlyMarked: false,
       dcFilterEnabled: false,
       dcFilterEntries: [],
-      timeFilterEnabled: false,
     },
   },
   {
@@ -247,7 +245,6 @@ const filterCases: Array<{ name: string; opts: FilterOptions }> = [
       onlyMarked: false,
       dcFilterEnabled: false,
       dcFilterEntries: [],
-      timeFilterEnabled: false,
     },
   },
   {
@@ -258,7 +255,6 @@ const filterCases: Array<{ name: string; opts: FilterOptions }> = [
       onlyMarked: false,
       dcFilterEnabled: true,
       dcFilterEntries: [{ key: "tenant", value: "alpha", active: true }],
-      timeFilterEnabled: false,
     },
   },
 ];

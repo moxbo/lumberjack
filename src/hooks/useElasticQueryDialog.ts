@@ -1,56 +1,23 @@
 /**
- * useTimeFilterDialog Hook
- *
- * Owns the Elastic time-filter dialog state and the filter-history lists,
- * extracted verbatim from App.tsx so behaviour is unchanged:
- *  - showTimeDialog / timeForm: dialog visibility + form state.
- *  - openTimeFilterDialog: opens the dialog, pre-filling the form from the
- *    current TimeFilter state, the last Elastic search form and the persisted
- *    filter-history / settings fallbacks.
- *  - clearTimeFilter: resets the local form and closes the dialog.
- *  - histAppName / histEnvironment / histIndex + addToHistory: the volatile
- *    (but settings-persisted) filter-history lists shown in the dialog.
- *
- * The last Elastic search form is provided lazily via `getLastEsForm` so this
- * hook can be called before `useElasticSearch` without a circular dependency.
+ * Elasticsearch query dialog and history. Its date range affects server requests only.
  */
 import { useState } from "preact/hooks";
 import logger from "../utils/logger";
 import { getSettings, patchSettingsQuiet } from "../utils/typedApi";
-import { TimeFilter } from "../store/timeFilter";
 import type { ElasticFormState, TimeFormState } from "../types/renderer";
 
-export interface UseTimeFilterDialogOptions {
+interface ElasticQueryDialogOptions {
   showAlert: (msg: string) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   /** Lazily read the last Elastic search form (owned by useElasticSearch). */
   getLastEsForm: () => ElasticFormState | null;
 }
 
-export interface UseTimeFilterDialogReturn {
-  showTimeDialog: boolean;
-  setShowTimeDialog: (v: boolean) => void;
-  timeForm: TimeFormState;
-  setTimeForm: (
-    v: TimeFormState | ((prev: TimeFormState) => TimeFormState),
-  ) => void;
-  openTimeFilterDialog: () => Promise<void>;
-  clearTimeFilter: () => void;
-  histAppName: string[];
-  setHistAppName: (v: string[]) => void;
-  histEnvironment: string[];
-  setHistEnvironment: (v: string[]) => void;
-  histIndex: string[];
-  setHistIndex: (v: string[]) => void;
-  addToHistory: (kind: "app" | "env" | "index", val: string) => void;
-}
-
-export function useTimeFilterDialog({
+export function useElasticQueryDialog({
   showAlert,
   t,
   getLastEsForm,
-}: UseTimeFilterDialogOptions): UseTimeFilterDialogReturn {
-  // Zeit-Filter Dialog-State
+}: ElasticQueryDialogOptions) {
   const [showTimeDialog, setShowTimeDialog] = useState<boolean>(false);
   const [timeForm, setTimeForm] = useState<TimeFormState>({
     enabled: true,
@@ -73,8 +40,8 @@ export function useTimeFilterDialog({
   // NEW: Index history
   const [histIndex, setHistIndex] = useState<string[]>([]);
 
-  // Öffnet den Elastic-Search-Dialog und befüllt Formular aus TimeFilter-State
-  async function openTimeFilterDialog(): Promise<void> {
+  // The range belongs to the query form; opening it never changes the list.
+  async function openElasticDialog(): Promise<void> {
     // Helper: get last used values from in-memory history or settings as fallback
     const getLasts = async (): Promise<{
       lastApp: string;
@@ -116,89 +83,36 @@ export function useTimeFilterDialog({
       return { lastApp, lastEnv, lastIndex, lastEnvCase, lastTimestampField };
     };
 
-    try {
-      const s = TimeFilter.getState();
-      const toLocal = (iso: unknown): string => {
-        const t = String(iso || "").trim();
-        if (!t) return "";
-        const d = new Date(t);
-        if (isNaN(d.getTime())) return "";
-        const pad = (n: number): string => String(n).padStart(2, "0");
-        const y = d.getFullYear();
-        const m = pad(d.getMonth() + 1);
-        const da = pad(d.getDate());
-        const hh = pad(d.getHours());
-        const mm = pad(d.getMinutes());
-        return `${y}-${m}-${da}T${hh}:${mm}`;
-      };
-      const { lastApp, lastEnv, lastIndex, lastEnvCase, lastTimestampField } =
-        await getLasts();
-      // Bestimme zuletzt verwendete Werte aus der letzten Suche (falls vorhanden)
-      const prev: Partial<ElasticFormState> = getLastEsForm() || {};
-      const initIndex = String(prev.index || lastIndex || "");
-      const initEnvCase = String(
-        prev.environmentCase ||
-          lastEnvCase ||
-          timeForm.environmentCase ||
-          "original",
-      );
-      const initTsField = String(
-        prev.timestampField ||
-          lastTimestampField ||
-          timeForm.timestampField ||
-          "",
-      );
-      setTimeForm({
-        enabled: true,
-        mode: (s && s.mode) || "relative",
-        duration: (s && s.duration) || "15m",
-        from: toLocal(s?.from),
-        to: toLocal(s?.to),
-        application_name: lastApp,
-        logger: "",
-        level: "",
-        environment: lastEnv,
-        index: initIndex,
-        environmentCase: initEnvCase,
-        timestampField: initTsField,
-      });
-    } catch {
-      const { lastApp, lastEnv, lastIndex, lastEnvCase, lastTimestampField } =
-        await getLasts();
-      const prev: Partial<ElasticFormState> = getLastEsForm() || {};
-      const initIndex = String(prev.index || lastIndex || "");
-      const initEnvCase = String(
-        prev.environmentCase ||
-          lastEnvCase ||
-          timeForm.environmentCase ||
-          "original",
-      );
-      const initTsField = String(
-        prev.timestampField ||
-          lastTimestampField ||
-          timeForm.timestampField ||
-          "",
-      );
-      setTimeForm({
-        enabled: true,
-        mode: "relative",
-        duration: "15m",
-        from: "",
-        to: "",
-        application_name: lastApp,
-        logger: "",
-        level: "",
-        environment: lastEnv,
-        index: initIndex,
-        environmentCase: initEnvCase,
-        timestampField: initTsField,
-      });
-    }
+    const { lastApp, lastEnv, lastIndex, lastEnvCase, lastTimestampField } =
+      await getLasts();
+    const prev = getLastEsForm();
+    setTimeForm((draft) => ({
+      enabled: true,
+      mode: draft.mode,
+      duration: draft.duration,
+      from: draft.from,
+      to: draft.to,
+      application_name: lastApp,
+      logger: "",
+      level: "",
+      environment: lastEnv,
+      index: prev?.index || lastIndex,
+      environmentCase:
+        prev?.environmentCase ||
+        lastEnvCase ||
+        draft.environmentCase ||
+        "original",
+      timestampField:
+        prev?.timestampField ||
+        lastTimestampField ||
+        draft.timestampField ||
+        "",
+    }));
     setShowTimeDialog(true);
   }
 
   // Setzt das lokale Formular zurück und schließt den Dialog
-  function clearTimeFilter(): void {
+  function resetQueryForm(): void {
     setTimeForm({
       enabled: true,
       mode: "relative",
@@ -260,8 +174,8 @@ export function useTimeFilterDialog({
     setShowTimeDialog,
     timeForm,
     setTimeForm,
-    openTimeFilterDialog,
-    clearTimeFilter,
+    openElasticDialog,
+    resetQueryForm,
     histAppName,
     setHistAppName,
     histEnvironment,

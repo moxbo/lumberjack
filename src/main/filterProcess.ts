@@ -317,36 +317,6 @@ function evalCompiledFilter(
 // ============================================================================
 
 /**
- * Prüft ob Timestamp im Zeitbereich liegt
- */
-function matchesTimeRange(
-  timestamp: unknown,
-  from?: string,
-  to?: string,
-): boolean {
-  if (!from && !to) return true;
-
-  try {
-    const ts = new Date(timestamp as string).getTime();
-    if (isNaN(ts)) return true; // Ungültige Timestamps durchlassen
-
-    if (from) {
-      const fromTs = new Date(from).getTime();
-      if (!isNaN(fromTs) && ts < fromTs) return false;
-    }
-
-    if (to) {
-      const toTs = new Date(to).getTime();
-      if (!isNaN(toTs) && ts > toTs) return false;
-    }
-
-    return true;
-  } catch {
-    return true;
-  }
-}
-
-/**
  * Prüft ob Entry den DC-Filter matched
  * Logik: OR für gleiche Keys (z.B. TraceID=A OR TraceID=B), AND über verschiedene Keys.
  * Unterstützt Wildcards (leerer Wert) und Trace-Key-Varianten.
@@ -375,7 +345,6 @@ function filterEntries(
     rejectedByLogger: 0,
     rejectedByThread: 0,
     rejectedByMessage: 0,
-    rejectedByTime: 0,
     rejectedByDC: 0,
     processingTimeMs: 0,
   };
@@ -450,22 +419,6 @@ function filterEntries(
       }
     }
 
-    // Time filter (nur für Elastic-Quellen)
-    const isElasticSrc =
-      typeof e.source === "string" && e.source.startsWith("elastic://");
-    if (isElasticSrc && options.timeFilterEnabled) {
-      if (
-        !matchesTimeRange(
-          e.timestamp,
-          options.timeFilterFrom,
-          options.timeFilterTo,
-        )
-      ) {
-        stats.rejectedByTime++;
-        continue;
-      }
-    }
-
     // DC filter
     if (options.dcFilterEnabled) {
       if (!matchesCompiledDcFilter(e.mdc, compiledDcFilter)) {
@@ -517,7 +470,6 @@ if (parentPort) {
             rejectedByLogger: 0,
             rejectedByThread: 0,
             rejectedByMessage: 0,
-            rejectedByTime: 0,
             rejectedByDC: 0,
             processingTimeMs: 0,
             error: error instanceof Error ? error.message : String(error),

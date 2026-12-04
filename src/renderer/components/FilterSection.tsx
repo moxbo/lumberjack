@@ -51,7 +51,7 @@ interface FilterSectionProps {
     val: string,
   ) => void;
   onShowDcDialog: () => void;
-  onShowTimeDialog: () => void;
+  onShowElasticDialog: () => void;
   onClearAllFilters: () => void;
 
   // Filter Profiles
@@ -93,7 +93,7 @@ export function FilterSection({
   onShowMessageHistChange,
   addFilterHistory,
   onShowDcDialog,
-  onShowTimeDialog,
+  onShowElasticDialog,
   onClearAllFilters,
   search,
   searchMode,
@@ -362,7 +362,7 @@ export function FilterSection({
 
         <button
           disabled={esBusy}
-          onClick={onShowTimeDialog}
+          onClick={onShowElasticDialog}
           title={t("toolbar.elasticSearchTooltip")}
         >
           {t("toolbar.elasticSearch")}

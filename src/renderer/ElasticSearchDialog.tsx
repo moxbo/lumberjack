@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useI18n } from "../utils/i18n";
 
 export default function ElasticSearchDialog(props: any) {
@@ -93,57 +93,22 @@ export default function ElasticSearchDialog(props: any) {
     }
   }, [open, initial]);
 
-  // When the dialog opens, force the modal to receive keyboard focus.
-  // This is necessary because a preceding native dialog (e.g. window.confirm
-  // in clearLogs) can leave the webContents in a state where the DOM no longer
-  // receives keyboard events.  Focusing the modal container re-establishes
-  // the input routing.
+  // Restore keyboard routing on open, without stealing focus from a date segment later.
   const modalRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    // Delayed focus to ensure the DOM has rendered the dialog
-    const id = setTimeout(() => {
-      try {
-        // Try to focus the first input inside the modal
-        const firstInput = modalRef.current?.querySelector<HTMLElement>(
-          "input, select, textarea, button",
-        );
-        if (firstInput) {
-          firstInput.focus();
-        } else {
-          modalRef.current?.focus();
-        }
-      } catch {
-        // ignore
-      }
-    }, 50);
-    return () => clearTimeout(id);
+  useLayoutEffect(() => {
+    const modal = modalRef.current;
+    if (!open || !modal || modal.contains(document.activeElement)) return;
+    const control = modal.querySelector<HTMLElement>(
+      "input, select, textarea, button",
+    );
+    (control ?? modal).focus({ preventScroll: true });
   }, [open]);
 
   if (!open) return null;
 
-  function parseDateLike(v: any) {
-    try {
-      if (v == null) return null;
-      let d: any = null;
-      if (v instanceof Date) d = v;
-      else if (typeof v === "number") d = new Date(v);
-      else {
-        const s = String(v).trim();
-        if (!s) return null;
-        if (/^\d+$/.test(s)) d = new Date(parseInt(s, 10));
-        else d = new Date(s);
-      }
-      if (!d || isNaN(d.getTime())) return null;
-      return d;
-    } catch {
-      return null;
-    }
-  }
-
-  function fmtInputDatetimeLocal(v: any) {
-    const d = parseDateLike(v);
-    if (!d) return "";
+  function fmtInputDatetimeLocal(ms: number | null) {
+    if (ms === null) return "";
+    const d = new Date(ms);
     const pad = (n: any) => String(n).padStart(2, "0");
     const yyyy = d.getFullYear();
     const mm = pad(d.getMonth() + 1);
@@ -165,9 +130,9 @@ export default function ElasticSearchDialog(props: any) {
   const isRel = form.mode === "relative";
   const isAbs = form.mode === "absolute";
 
-  function fmtHm(v: any) {
-    const d = parseDateLike(v);
-    if (!d) return "—";
+  function fmtHm(ms: number | null) {
+    if (ms === null) return "—";
+    const d = new Date(ms);
     const pad = (n: any) => String(n).padStart(2, "0");
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
@@ -390,21 +355,21 @@ export default function ElasticSearchDialog(props: any) {
                     }
                   />
                 </div>
-                {(firstTs || lastTs) && (
+                {(firstTs != null || lastTs != null) && (
                   <div className="kv">
                     <span>{t("elasticDialog.quickSelect")}</span>
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button
                         type="button"
                         onClick={setOlderRange}
-                        disabled={!firstTs}
+                        disabled={firstTs == null}
                       >
                         {t("elasticDialog.olderThan", { time: fmtHm(firstTs) })}
                       </button>
                       <button
                         type="button"
                         onClick={setNewerRange}
-                        disabled={!lastTs}
+                        disabled={lastTs == null}
                       >
                         {t("elasticDialog.newerThan", { time: fmtHm(lastTs) })}
                       </button>

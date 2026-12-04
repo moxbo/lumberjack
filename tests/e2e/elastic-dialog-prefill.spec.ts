@@ -1,5 +1,98 @@
 import { test, expect } from "./electron-fixtures";
 import type { Locator } from "@playwright/test";
+import type { ElasticSearchOptions } from "../../src/types/ipc";
+
+test("the Elasticsearch time range goes to the server, not the local log list", async ({
+  electronApp,
+  window,
+}) => {
+  await expect(window.locator("#splash-screen")).toHaveCount(0);
+  const requests = await electronApp.evaluateHandle(({ ipcMain }) => {
+    const calls: ElasticSearchOptions[] = [];
+    ipcMain.removeHandler("elastic:search");
+    ipcMain.handle("elastic:search", (_event, query: ElasticSearchOptions) => {
+      calls.push(query);
+      // The server matched event.created. The display timestamp is a different field.
+      return {
+        ok: true,
+        total: 1,
+        hasMore: false,
+        entries: [
+          {
+            source: "elastic://logs/doc1",
+            timestamp: "2025-01-01T10:00:00Z",
+            message: "matched by event.created",
+            level: "INFO",
+          },
+        ],
+      };
+    });
+    return calls;
+  });
+  try {
+    await window
+      .locator(".list-empty-actions")
+      .getByRole("button", { name: /Elastic/i })
+      .click();
+    const dialog = window
+      .locator(".modal")
+      .filter({ has: window.locator(".es-dialog-section") });
+    await dialog.locator('input[type="checkbox"]').first().uncheck();
+    await dialog.locator('input[name="esMode"][value="absolute"]').check();
+    const dates = dialog.locator('input[type="datetime-local"]');
+    await dates.nth(0).fill("2026-03-01T10:00");
+    await dates.nth(1).fill("2026-03-01T12:00");
+    await dialog
+      .locator(".es-dialog-section")
+      .last()
+      .locator(".es-dialog-section-header")
+      .click();
+    await dialog
+      .getByPlaceholder("@timestamp", { exact: true })
+      .fill("event.created");
+    await dialog.locator(".modal-actions button").last().click();
+    await expect(window.locator("#countTotal")).toHaveText("1");
+    await expect(window.locator("#countFiltered")).toHaveText("1");
+    await expect(window.locator(".row .col.msg").first()).toHaveText(
+      "matched by event.created",
+    );
+    await expect(window.locator(".filter-chip.time-filter")).toHaveCount(0);
+    expect(await requests.jsonValue()).toMatchObject([
+      {
+        timestampField: "event.created",
+        from: "2026-03-01T10:00",
+        to: "2026-03-01T12:00",
+      },
+    ]);
+    await window.locator(".filter-toggle-btn").click();
+    await window
+      .locator(".filter-section")
+      .getByRole("button", { name: /Elastic/i })
+      .click();
+    await expect(dates.nth(0)).toHaveValue("2026-03-01T10:00");
+    await expect(dates.nth(1)).toHaveValue("2026-03-01T12:00");
+    // A live row updates the quick-select bounds without overwriting the user's query.
+    await electronApp.evaluate(
+      ({ BrowserWindow }, timestamp) =>
+        BrowserWindow.getAllWindows()[0]!.webContents.send("logs:append", [
+          {
+            source: "tcp:dates",
+            level: "INFO",
+            message: "newer",
+            timestamp,
+          },
+        ]),
+      String(new Date(2026, 11, 4, 17, 47).getTime()),
+    );
+    const newer = dialog.getByRole("button", { name: /17:47/ });
+    await expect(newer).toBeVisible();
+    await expect(dates.nth(0)).toHaveValue("2026-03-01T10:00");
+    await newer.click();
+    await expect(dates.nth(0)).toHaveValue("2026-12-04T17:47");
+  } finally {
+    await requests.dispose();
+  }
+});
 
 test("list and filter Elasticsearch actions prefill the same current search values", async ({
   window,

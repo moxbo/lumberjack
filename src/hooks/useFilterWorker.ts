@@ -673,7 +673,6 @@ export function useFilterWorker(
         rejectedByLogger: 0,
         rejectedByThread: 0,
         rejectedByMessage: 0,
-        rejectedByTime: 0,
         rejectedByDC: 0,
       };
 
@@ -688,12 +687,6 @@ export function useFilterWorker(
       const compiledDcFilter = options.dcFilterEnabled
         ? compileDcFilter(options.dcFilterEntries)
         : [];
-      const fromTs = options.timeFilterFrom
-        ? Date.parse(options.timeFilterFrom)
-        : NaN;
-      const toTs = options.timeFilterTo
-        ? Date.parse(options.timeFilterTo)
-        : NaN;
 
       for (let i = 0; i < entries.length; i++) {
         const e = entries.at(i) as Record<string, unknown> | null;
@@ -749,21 +742,6 @@ export function useFilterWorker(
               filterStats.rejectedByMessage++;
               continue;
             }
-          }
-        }
-
-        if (
-          options.timeFilterEnabled &&
-          typeof e.source === "string" &&
-          e.source.startsWith("elastic://")
-        ) {
-          const timestamp =
-            typeof e.timestamp === "number"
-              ? e.timestamp
-              : Date.parse(String(e.timestamp ?? ""));
-          if (timestamp < fromTs || timestamp > toTs) {
-            filterStats.rejectedByTime++;
-            continue;
           }
         }
 

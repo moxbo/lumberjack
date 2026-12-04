@@ -36,7 +36,6 @@ const options: FilterOptions = {
   onlyMarked: false,
   dcFilterEnabled: false,
   dcFilterEntries: [],
-  timeFilterEnabled: false,
 };
 const entry = (id: number, timestamp = id): PagedEntryMetadata => ({
   _id: id,

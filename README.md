@@ -70,6 +70,11 @@ choices include only the listed levels, regardless of letter case. Disabling
 standard filters temporarily bypasses the threshold without clearing the
 selection. Saved filter profiles use the same matrix.
 
+**Time ranges apply only to Elasticsearch requests**, including subsequent pages.
+They do not hide entries already in the workspace. An index can be queried by
+`event.created`, for example, even if a hit's displayed log timestamp is outside
+that range.
+
 **Statistics** shows the earliest and latest valid timestamps among the visible
 entries, not the current wall clock. Incoming visible rows can extend either
 end of that span. Hidden rows do not affect it; rows without a valid time still

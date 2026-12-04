@@ -54,7 +54,6 @@ const options: FilterOptions = {
   onlyMarked: false,
   dcFilterEnabled: false,
   dcFilterEntries: [],
-  timeFilterEnabled: false,
   navigationSearch: "needle",
 };
 const entries = [{ _id: 12 }, { _id: 8 }, { _id: 99 }];
@@ -72,7 +71,6 @@ const stats = (total: number, passed = total): FilterStats => ({
   rejectedByLogger: 0,
   rejectedByThread: 0,
   rejectedByMessage: total - passed,
-  rejectedByTime: 0,
   rejectedByDC: 0,
 });
 function mount() {

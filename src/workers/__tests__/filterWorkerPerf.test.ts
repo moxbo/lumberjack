@@ -105,8 +105,6 @@ function makeCachedProjections(
       loggerLower: "bench.logger",
       threadLower: "main",
       messageLower: `bench message ${id}`,
-      timestampMs: tsMs,
-      elasticSource: false,
     };
   }
   return items;
@@ -215,10 +213,11 @@ describe("Phase 0 – projection-cache extension (mergeProjectionRecords)", () =
       expect(result).toBe(base);
       expect(result.length).toBe(BASE_SIZE + BATCH_SIZE);
 
-      // Order preservation via precomputed timestampMs
       const lastBase = result[BASE_SIZE - 1]!;
       const firstBatch = result[BASE_SIZE]!;
-      expect(lastBase.timestampMs).toBeLessThanOrEqual(firstBatch.timestampMs!);
+      expect(String(lastBase.timestamp) <= String(firstBatch.timestamp)).toBe(
+        true,
+      );
 
       // Boundary IDs must be correct
       expect(result[0]!.id).toBe(1);
@@ -257,8 +256,6 @@ describe("Phase 0 – projection-cache extension (mergeProjectionRecords)", () =
       loggerLower: "app",
       threadLower: "main",
       messageLower: `m${id}`,
-      timestampMs: tsMs,
-      elasticSource: false,
     });
 
     const base = [make(1, EPOCH_MS), make(3, EPOCH_MS + 2)];
