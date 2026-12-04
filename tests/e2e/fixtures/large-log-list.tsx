@@ -38,7 +38,7 @@ function draw() {
     <VirtualizedLogList
       ref={handle}
       repository={repository}
-      filteredIdx={ids}
+      visibleEntryIds={ids}
       positionOfId={(id) =>
         id >= firstId && id < firstId + ids.length ? id - firstId : -1
       }

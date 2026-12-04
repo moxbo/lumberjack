@@ -43,9 +43,9 @@ export interface SearchBarProps {
     value: string,
   ) => void;
   // Search match navigation
-  searchMatchIdx: ReadonlySequence<number>;
+  visibleMatchPositions: ReadonlySequence<number>;
   selectedOneIdx: number | null;
-  filteredIdx: ReadonlySequence<number>;
+  visibleEntryIds: ReadonlySequence<number>;
   positionOfId?: (id: number) => number;
   gotoSearchMatch: (dir: number) => void;
   // i18n
@@ -72,9 +72,9 @@ export function SearchBar({
   setShowThreadHist,
   setShowMessageHist,
   addFilterHistory,
-  searchMatchIdx,
+  visibleMatchPositions,
   selectedOneIdx,
-  filteredIdx,
+  visibleEntryIds,
   positionOfId,
   gotoSearchMatch,
   t,
@@ -389,7 +389,7 @@ export function SearchBar({
       <button
         id="btnPrevMatch"
         title={`${t("toolbar.prevMatch")} (Shift+N)`}
-        disabled={!search.trim() || searchMatchIdx.length === 0}
+        disabled={!search.trim() || visibleMatchPositions.length === 0}
         onClick={() => gotoSearchMatch(-1)}
       >
         <WorkspaceIcon name="up" />
@@ -402,26 +402,28 @@ export function SearchBar({
           textAlign: "center",
         }}
       >
-        {search.trim() && searchMatchIdx.length > 0
+        {search.trim() && visibleMatchPositions.length > 0
           ? (() => {
               const curVi =
                 selectedOneIdx != null
                   ? (positionOfId?.(selectedOneIdx) ??
-                    filteredIdx.indexOf(selectedOneIdx))
+                    visibleEntryIds.indexOf(selectedOneIdx))
                   : -1;
               const currentMatchPos =
-                curVi >= 0 ? searchMatchIndex(searchMatchIdx, curVi) : -1;
+                curVi >= 0
+                  ? searchMatchIndex(visibleMatchPositions, curVi)
+                  : -1;
               if (currentMatchPos >= 0) {
-                return `${currentMatchPos + 1}/${searchMatchIdx.length}`;
+                return `${currentMatchPos + 1}/${visibleMatchPositions.length}`;
               }
-              return `–/${searchMatchIdx.length}`;
+              return `–/${visibleMatchPositions.length}`;
             })()
           : ""}
       </span>
       <button
         id="btnNextMatch"
         title={`${t("toolbar.nextMatch")} (N)`}
-        disabled={!search.trim() || searchMatchIdx.length === 0}
+        disabled={!search.trim() || visibleMatchPositions.length === 0}
         onClick={() => gotoSearchMatch(1)}
       >
         <WorkspaceIcon name="down" />

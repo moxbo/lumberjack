@@ -19,6 +19,8 @@ import type {
   ExportPathResult,
   ExportResult,
   ExportViewOptions,
+  FilterOptions,
+  FilterResult,
   HttpPollResult,
   HttpPollError,
   LogEntry,
@@ -426,37 +428,9 @@ const api: ElectronAPI = {
    */
   filterEntries: (
     entries: unknown[],
-    options: {
-      stdFiltersEnabled: boolean;
-      filter: {
-        level: string;
-        logger: string;
-        thread: string;
-        message: string;
-      };
-      onlyMarked: boolean;
-      dcFilterEnabled: boolean;
-      dcFilterEntries: Array<{ key: string; value: string; active: boolean }>;
-      timeFilterEnabled: boolean;
-      timeFilterFrom?: string;
-      timeFilterTo?: string;
-    },
-  ): Promise<{
-    ok: boolean;
-    error?: string;
-    filteredIndices: number[];
-    stats: {
-      total: number;
-      passed: number;
-      rejectedByOnlyMarked: number;
-      rejectedByLevel: number;
-      rejectedByLogger: number;
-      rejectedByThread: number;
-      rejectedByMessage: number;
-      rejectedByTime: number;
-      rejectedByDC: number;
-    };
-  }> => ipcRenderer.invoke("filter:entries", { entries, options }),
+    options: FilterOptions,
+  ): Promise<FilterResult> =>
+    ipcRenderer.invoke("filter:entries", { entries, options }),
 
   /**
    * Check if UtilityProcess filter is available

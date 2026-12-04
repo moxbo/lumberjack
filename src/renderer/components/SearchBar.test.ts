@@ -29,9 +29,9 @@ function props(overrides: Partial<SearchBarProps> = {}): SearchBarProps {
     setShowThreadHist: vi.fn(),
     setShowMessageHist: vi.fn(),
     addFilterHistory: vi.fn(),
-    searchMatchIdx: [0],
+    visibleMatchPositions: [0],
     selectedOneIdx: null,
-    filteredIdx: [42],
+    visibleEntryIds: [42],
     gotoSearchMatch: vi.fn(),
     t: (key) => key,
     ...overrides,
@@ -94,7 +94,7 @@ describe("SearchBar committed search", () => {
       throw new Error("Full list scan");
     });
     const options = props({
-      filteredIdx: ids,
+      visibleEntryIds: ids,
       selectedOneIdx: 42,
       positionOfId: () => 0,
     });

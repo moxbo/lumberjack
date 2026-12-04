@@ -172,7 +172,7 @@ const TraceTimeline = lazy(() =>
 
 // Initialize debug functions on module load
 setupDebugFunctions();
-const EMPTY_FILTER_IDS: number[] = [];
+const EMPTY_RESULT: readonly number[] = [];
 
 export default function App(): JSX.Element {
   // Track component initialization (only once via ref to avoid re-marking on every render)
@@ -488,7 +488,7 @@ export default function App(): JSX.Element {
   // Gedrosseltes `entries`-Snapshot als Filter-Trigger.
   // Beim Streaming wird `entries` bis zu ~60×/Sekunde aktualisiert. Ohne
   // Koaleszenz würde jeder Append (a) einen Worker-Filterlauf UND (b) die
-  // O(n)-Neuberechnung von `markedIdx`/`searchMatchIdx` auf dem Main-Thread
+  // O(n)-Neuberechnung der Markierungs- und Trefferpositionen auf dem Main-Thread
   // auslösen → bei 100k–300k Einträgen friert die Oberfläche beim gleichzeitigen
   // Tippen/Einstellen ein. Das Throttling veröffentlicht den ersten Block
   // sofort und bündelt danach Bursts auf höchstens einen Filterlauf je 120 ms.
@@ -800,7 +800,7 @@ export default function App(): JSX.Element {
 
   // Use Filter Worker for large datasets (>10,000 entries)
   const {
-    filteredIndices: workerFilteredIdx,
+    filteredEntryIds: workerFilteredIds,
     searchMatchIds: workerSearchMatchIds,
     isFiltering,
     progress: filterProgress,
@@ -1007,16 +1007,16 @@ export default function App(): JSX.Element {
   ]);
 
   const unfilteredIds = entries.ids;
-  const filteredIdx = filterIsActive
+  const visibleEntryIds = filterIsActive
     ? filterResultsCurrent
-      ? workerFilteredIdx
-      : EMPTY_FILTER_IDS
+      ? workerFilteredIds
+      : EMPTY_RESULT
     : unfilteredIds;
 
-  const visualPositionById = useIdPositions(filteredIdx);
-  const viOfGlobal = useCallback(
-    (g: number | null | undefined): number => {
-      return g == null ? -1 : visualPositionById.get(g);
+  const visualPositionById = useIdPositions(visibleEntryIds);
+  const positionOfEntryId = useCallback(
+    (id: number | null | undefined): number => {
+      return id == null ? -1 : visualPositionById.get(id);
     },
     [visualPositionById],
   );
@@ -1049,9 +1049,9 @@ export default function App(): JSX.Element {
   }, [workerFilterStats, onlyMarked, stdFiltersEnabled, filter]);
 
   // Refs to track current values for menu handlers (avoid stale closures)
-  const filteredIdxRef = useRef<ReadonlySequence<number>>(filteredIdx);
+  const visibleEntryIdsRef = useRef<ReadonlySequence<number>>(visibleEntryIds);
   const entriesRef = useRef(entries);
-  filteredIdxRef.current = filteredIdx;
+  visibleEntryIdsRef.current = visibleEntryIds;
   entriesRef.current = entries;
   marksMapRef.current = marksMap;
   // marksMapRef ist nötig, weil der Application-Menu-Handler (typedOnMenu)
@@ -1061,8 +1061,8 @@ export default function App(): JSX.Element {
   // obwohl sie sichtbar markiert sind.
   useEffect(() => {
     // Update debug reference
-    setDebugFilteredIdxRef(filteredIdxRef);
-  }, [filteredIdx]);
+    setDebugFilteredIdxRef(visibleEntryIdsRef);
+  }, [visibleEntryIds]);
   useEffect(() => {
     // Update debug reference
     setDebugEntriesRef(entriesRef);
@@ -1077,7 +1077,7 @@ export default function App(): JSX.Element {
   }, [marksMap, settingsLoaded]);
 
   const countTotal = entries.length;
-  const countFiltered = filteredIdx.length;
+  const countFiltered = visibleEntryIds.length;
   const countSelected = selected.size;
 
   const clearAllFilters = useCallback(() => {
@@ -1145,7 +1145,7 @@ export default function App(): JSX.Element {
     if (currentSelected == null || !filterResultsCurrent) return;
 
     // Prüfe ob der ausgewählte Eintrag noch in der gefilterten Liste ist
-    const viIndex = viOfGlobal(currentSelected);
+    const viIndex = positionOfEntryId(currentSelected);
     if (viIndex >= 0) {
       pendingSelectedAfterFilterRef.current = null;
       virtualListRef.current?.scrollAfterFilterChange(viIndex);
@@ -1158,12 +1158,12 @@ export default function App(): JSX.Element {
     entryGeneration,
     filterResultsCurrent,
     searchRunning,
-    viOfGlobal,
+    positionOfEntryId,
     cancelAutomaticNavigation,
   ]);
 
   // Diagnostic logging removed - was causing render loops and performance issues on Windows
-  // The logging condition (filteredIdx.length % 1000 === 0) fires on every render when length is 0
+  // The logging condition (visibleEntryIds.length % 1000 === 0) fires on every render when length is 0
 
   // Stabile Callbacks für LogRow, um unnötige Re-Renders zu vermeiden
   const handleRowSelect = useCallback(
@@ -1202,9 +1202,9 @@ export default function App(): JSX.Element {
 
   function gotoListStart(): void {
     handleManualNavigation();
-    if (!filteredIdx.length) return;
+    if (!visibleEntryIds.length) return;
     const targetVi = 0;
-    const globalIdx = filteredIdx.at(targetVi)!;
+    const globalIdx = visibleEntryIds.at(targetVi)!;
     setSelected(new Set([globalIdx]));
     lastClicked.current = globalIdx;
     // In den sichtbaren Bereich scrollen
@@ -1215,9 +1215,9 @@ export default function App(): JSX.Element {
   }
   function gotoListEnd(): void {
     handleManualNavigation();
-    if (!filteredIdx.length) return;
-    const targetVi = filteredIdx.length - 1;
-    const globalIdx = filteredIdx.at(targetVi)!;
+    if (!visibleEntryIds.length) return;
+    const targetVi = visibleEntryIds.length - 1;
+    const globalIdx = visibleEntryIds.at(targetVi)!;
     setSelected(new Set([globalIdx]));
     lastClicked.current = globalIdx;
     // In den sichtbaren Bereich scrollen
@@ -1239,13 +1239,13 @@ export default function App(): JSX.Element {
         try {
           let next = new Set(prev);
           if (shift && lastClicked.current != null) {
-            const a = viOfGlobal(lastClicked.current);
-            const b = viOfGlobal(idx);
+            const a = positionOfEntryId(lastClicked.current);
+            const b = positionOfEntryId(idx);
             if (a >= 0 && b >= 0) {
               const [lo, hi] = a < b ? [a, b] : [b, a];
               next = new Set<number>();
               for (let vi = lo; vi <= hi; vi++) {
-                next.add(filteredIdx.at(vi)!);
+                next.add(visibleEntryIds.at(vi)!);
               }
             } else next = new Set([idx]);
           } else if (meta) {
@@ -1323,7 +1323,7 @@ export default function App(): JSX.Element {
     return pairs;
   }, [selectedEntry]);
 
-  const markedIdx = useMemo(
+  const markedPositions = useMemo(
     () =>
       resolveMarkedPositionsById(
         marksMap,
@@ -1333,42 +1333,43 @@ export default function App(): JSX.Element {
     [getIdsBySignature, marksMap, visualPositionById],
   );
 
-  const searchMatchIdx = useMemo(() => {
-    if (!resultsCurrent || !search.trim()) return EMPTY_FILTER_IDS;
+  const visibleMatchPositions = useMemo(() => {
+    if (!resultsCurrent || !search.trim()) return EMPTY_RESULT;
     // Current worker snapshots are a chronologically sorted subset of this view.
     return workerSearchMatchIds instanceof EntryIdSnapshot
-      ? new MappedSequence(workerSearchMatchIds, viOfGlobal)
-      : searchMatchPositions(workerSearchMatchIds, viOfGlobal);
-  }, [resultsCurrent, search, workerSearchMatchIds, viOfGlobal]);
+      ? new MappedSequence(workerSearchMatchIds, positionOfEntryId)
+      : searchMatchPositions(workerSearchMatchIds, positionOfEntryId);
+  }, [resultsCurrent, search, workerSearchMatchIds, positionOfEntryId]);
   useEffect(() => {
     if (
       !resultsCurrent ||
       pendingFirstSearchRef.current !== search ||
-      !searchMatchIdx.length
+      !visibleMatchPositions.length
     )
       return;
     pendingFirstSearchRef.current = null;
     pendingSelectedAfterFilterRef.current = null;
-    const vi = searchMatchIdx.at(0)!;
-    const id = filteredIdx.at(vi);
+    const vi = visibleMatchPositions.at(0)!;
+    const id = visibleEntryIds.at(vi);
     if (id === undefined) return;
     setSelected(new Set([id]));
     lastClicked.current = id;
     scrollToIndexCenter(vi);
-  }, [resultsCurrent, search, searchMatchIdx, filteredIdx]);
+  }, [resultsCurrent, search, visibleMatchPositions, visibleEntryIds]);
 
   function gotoMarked(dir: number) {
     handleManualNavigation();
-    if (!markedIdx.length) return;
-    const curVi = selectedOneIdx != null ? viOfGlobal(selectedOneIdx) : -1;
-    const first = markedIdx[0]!;
-    const last = markedIdx[markedIdx.length - 1]!;
+    if (!markedPositions.length) return;
+    const curVi =
+      selectedOneIdx != null ? positionOfEntryId(selectedOneIdx) : -1;
+    const first = markedPositions[0]!;
+    const last = markedPositions[markedPositions.length - 1]!;
     let targetVi: number | undefined;
     if (dir > 0) {
       if (curVi < 0)
         targetVi = first; // keine Auswahl → zum ersten
       else {
-        const next = markedIdx.find((vi) => vi > curVi);
+        const next = markedPositions.find((vi) => vi > curVi);
         targetVi = next != null ? next : last; // kein nächster → am letzten stehen bleiben
       }
     } else {
@@ -1376,11 +1377,11 @@ export default function App(): JSX.Element {
         targetVi = last; // keine Auswahl → zum letzten
       else {
         let prev = -1;
-        for (const vi of markedIdx) if (vi < curVi) prev = vi;
+        for (const vi of markedPositions) if (vi < curVi) prev = vi;
         targetVi = prev >= 0 ? prev : first; // kein vorheriger → am ersten stehen bleiben
       }
     }
-    const globalIdx: number = filteredIdx.at(targetVi)!;
+    const globalIdx: number = visibleEntryIds.at(targetVi)!;
     setSelected(new Set([globalIdx]));
     lastClicked.current = globalIdx;
     scrollToIndexCenter(targetVi);
@@ -1388,10 +1389,10 @@ export default function App(): JSX.Element {
 
   /**
    * Direct jump to a specific bookmark (used by the BookmarksPopover).
-   * vi = virtual index (position in filteredIdx).
+   * vi = virtual index (position in visibleEntryIds).
    */
   function gotoBookmark(vi: number) {
-    const globalIdx = filteredIdx.at(vi);
+    const globalIdx = visibleEntryIds.at(vi);
     if (globalIdx == null) return;
     setSelected(new Set([globalIdx]));
     lastClicked.current = globalIdx;
@@ -1403,9 +1404,9 @@ export default function App(): JSX.Element {
   >([]);
   useEffect(() => {
     let cancelled = false;
-    const positions = markedIdx.slice(0, 200);
+    const positions = markedPositions.slice(0, 200);
     const ids = positions
-      .map((visualIndex) => filteredIdx.at(visualIndex))
+      .map((visualIndex) => visibleEntryIds.at(visualIndex))
       .filter((id): id is number => id !== undefined);
     if (ids.length === 0) {
       setBookmarkItems([]);
@@ -1417,7 +1418,7 @@ export default function App(): JSX.Element {
         if (cancelled) return;
         setBookmarkItems(
           positions.flatMap((vi) => {
-            const id = filteredIdx.at(vi);
+            const id = visibleEntryIds.at(vi);
             const entry = id === undefined ? undefined : payloads.get(id);
             if (!entry) return [];
             const message = String(entry.message || "");
@@ -1443,14 +1444,15 @@ export default function App(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [markedIdx, filteredIdx, marksMap, repository]);
+  }, [markedPositions, visibleEntryIds, marksMap, repository]);
 
   function gotoSearchMatch(dir: number) {
     handleManualNavigation();
-    if (!searchMatchIdx.length) return;
-    const curVi = selectedOneIdx != null ? viOfGlobal(selectedOneIdx) : -1;
-    const targetVi = adjacentSearchMatch(searchMatchIdx, curVi, dir)!;
-    const globalIdx: number = filteredIdx.at(targetVi)!;
+    if (!visibleMatchPositions.length) return;
+    const curVi =
+      selectedOneIdx != null ? positionOfEntryId(selectedOneIdx) : -1;
+    const targetVi = adjacentSearchMatch(visibleMatchPositions, curVi, dir)!;
+    const globalIdx: number = visibleEntryIds.at(targetVi)!;
     setSelected(new Set([globalIdx]));
     lastClicked.current = globalIdx;
     scrollToIndexCenter(targetVi);
@@ -1458,21 +1460,22 @@ export default function App(): JSX.Element {
 
   // Tastaturnavigation: ↑/↓ (Shift erweitert Auswahl)
   function moveSelectionBy(dir: 1 | -1, extend: boolean) {
-    if (!filteredIdx.length) return;
+    if (!visibleEntryIds.length) return;
     const curGlobal =
       selectedOneIdx != null
         ? (selectedOneIdx as number)
         : lastClicked.current != null
           ? (lastClicked.current as number)
           : null;
-    const curVi = curGlobal != null ? viOfGlobal(curGlobal) : -1;
+    const curVi = curGlobal != null ? positionOfEntryId(curGlobal) : -1;
 
     let targetVi =
-      curVi < 0 ? (dir > 0 ? 0 : filteredIdx.length - 1) : curVi + dir;
+      curVi < 0 ? (dir > 0 ? 0 : visibleEntryIds.length - 1) : curVi + dir;
     if (targetVi < 0) targetVi = 0;
-    if (targetVi > filteredIdx.length - 1) targetVi = filteredIdx.length - 1;
+    if (targetVi > visibleEntryIds.length - 1)
+      targetVi = visibleEntryIds.length - 1;
 
-    const targetGlobal = filteredIdx.at(targetVi)!;
+    const targetGlobal = visibleEntryIds.at(targetVi)!;
     if (!extend) {
       setSelected(new Set([targetGlobal]));
       lastClicked.current = targetGlobal;
@@ -1481,11 +1484,11 @@ export default function App(): JSX.Element {
         lastClicked.current != null
           ? (lastClicked.current as number)
           : (curGlobal ?? targetGlobal);
-      const a = viOfGlobal(anchorGlobal);
+      const a = positionOfEntryId(anchorGlobal);
       const b = targetVi;
       if (a >= 0 && b >= 0) {
         const [lo, hi] = a < b ? [a, b] : [b, a];
-        setSelected(new Set(filteredIdx.slice(lo, hi + 1)));
+        setSelected(new Set(visibleEntryIds.slice(lo, hi + 1)));
       } else {
         setSelected(new Set([targetGlobal]));
       }
@@ -1496,7 +1499,7 @@ export default function App(): JSX.Element {
   // Entry management functions (appendEntries, processIpcQueue) are now in useEntryManagement2 hook
 
   const onListKeyDown = (e: KeyboardEvent) => {
-    if (!filteredIdx.length) return;
+    if (!visibleEntryIds.length) return;
     // Nur reagieren, wenn Fokus auf der Liste liegt
     // preventDefault stoppt Textcursor in Inputs außerhalb nicht, da wir nur bei Fokus der Liste sind
     try {
@@ -1570,20 +1573,20 @@ export default function App(): JSX.Element {
     // Refining a query is not a tail append. Keep both manual selection and
     // its viewport on completion, but resume following subsequent live input.
     if (queryActive && !entriesAppended) return;
-    if (!filteredIdx.length) return;
-    const lastGlobalIdx = filteredIdx.at(-1)!;
+    if (!visibleEntryIds.length) return;
+    const lastGlobalIdx = visibleEntryIds.at(-1)!;
     setSelected(new Set([lastGlobalIdx]));
     // Sicherstellen, dass der letzte Eintrag korrekt sichtbar ist (oberhalb des Detail-Overlays)
     const timer = setTimeout(() => {
-      scrollToIndexCenter(filteredIdx.length - 1);
+      scrollToIndexCenter(visibleEntryIds.length - 1);
     }, 0);
     return () => clearTimeout(timer);
-    // Abhängigkeit nur auf das tatsächliche Filterergebnis `filteredIdx`:
+    // Abhängigkeit nur auf das tatsächliche Filterergebnis `visibleEntryIds`:
     // dieses spiegelt bereits neue Einträge UND jede Filteränderung wider.
     // Vorher hing der Effekt am rohen `filter`-Objekt und lief so bei JEDEM
     // Tastendruck im Filterfeld (setSelected + Scroll) – auch während das
     // eigentliche Filtern noch debounced war.
-  }, [filteredIdx, follow, queryActive, searchRunning, entries.length]);
+  }, [visibleEntryIds, follow, queryActive, searchRunning, entries.length]);
 
   function addMdcToFilter(k: string, v: string) {
     try {
@@ -1924,7 +1927,7 @@ export default function App(): JSX.Element {
 
   const filteredStatsEntries = useMemo(() => {
     if (!showStatsDialog) return [];
-    const visibleIds = new Set(filteredIdx);
+    const visibleIds = new Set(visibleEntryIds);
     return entries.flatMap((entry) => {
       if (!visibleIds.has(entry._id)) return [];
       const timestamp =
@@ -1933,7 +1936,7 @@ export default function App(): JSX.Element {
           : entry.timestamp;
       return [{ level: entry.level, logger: entry.logger, timestamp }];
     });
-  }, [entries, filteredIdx, showStatsDialog]);
+  }, [entries, visibleEntryIds, showStatsDialog]);
 
   const [traceTimelineEntries, setTraceTimelineEntries] = useState<any[]>([]);
   useEffect(() => {
@@ -1943,7 +1946,7 @@ export default function App(): JSX.Element {
       return;
     }
 
-    const visibleIds = new Set(filteredIdx);
+    const visibleIds = new Set(visibleEntryIds);
     const traceKeys = [
       "TraceID",
       "traceId",
@@ -1990,7 +1993,13 @@ export default function App(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [filteredIdx, repository, showAlert, showTraceTimeline, traceTimelineId]);
+  }, [
+    visibleEntryIds,
+    repository,
+    showAlert,
+    showTraceTimeline,
+    traceTimelineId,
+  ]);
 
   function clearLogs() {
     if (clearingRef.current || isClearing) return;
@@ -2039,14 +2048,14 @@ export default function App(): JSX.Element {
   }
 
   const exportCurrentView = useStableCallback(async () => {
-    if (filteredIdxRef.current.length === 0) {
+    if (visibleEntryIdsRef.current.length === 0) {
       showAlert(t("errors.exportNoEntries"));
       return;
     }
 
     try {
       const result = await streamCurrentView({
-        ids: filteredIdxRef.current,
+        ids: visibleEntryIdsRef.current,
         marks: marksMapRef.current,
         total: entriesRef.current.length,
         repository,
@@ -2182,7 +2191,7 @@ export default function App(): JSX.Element {
     },
     onGotoEnd: () => {
       try {
-        const lastIdx = filteredIdx.length - 1;
+        const lastIdx = visibleEntryIds.length - 1;
         if (lastIdx >= 0) {
           virtualListRef.current?.scrollToIndex(lastIdx, "end");
         }
@@ -2606,10 +2615,10 @@ export default function App(): JSX.Element {
             setShowThreadHist={setShowThreadHist}
             setShowMessageHist={setShowMessageHist}
             addFilterHistory={addFilterHistory}
-            searchMatchIdx={searchMatchIdx}
+            visibleMatchPositions={visibleMatchPositions}
             selectedOneIdx={selectedOneIdx}
-            filteredIdx={filteredIdx}
-            positionOfId={viOfGlobal}
+            visibleEntryIds={visibleEntryIds}
+            positionOfId={positionOfEntryId}
             gotoSearchMatch={gotoSearchMatch}
             t={t}
           />
@@ -2648,7 +2657,7 @@ export default function App(): JSX.Element {
           stdFiltersEnabled={stdFiltersEnabled}
           filter={filter}
           onlyMarked={onlyMarked}
-          markedCount={markedIdx.length}
+          markedCount={markedPositions.length}
           fltHistLogger={fltHistLogger}
           fltHistThread={fltHistThread}
           fltHistMessage={fltHistMessage}
@@ -2804,7 +2813,7 @@ export default function App(): JSX.Element {
           </label>
           <MarksNavigation
             countFiltered={countFiltered}
-            markedCount={markedIdx.length}
+            markedCount={markedPositions.length}
             bookmarkItems={bookmarkItems}
             showBookmarks={showBookmarks}
             onGotoStart={onGotoListStart}
@@ -2846,13 +2855,13 @@ export default function App(): JSX.Element {
           listRef={parentRef}
           entries={entries}
           repository={repository}
-          filteredIdx={filteredIdx}
+          visibleEntryIds={visibleEntryIds}
           selected={selected}
           marksMap={marksMap}
           search={search}
           follow={follow}
           queryKey={baseViewKey}
-          positionOfId={viOfGlobal}
+          positionOfId={positionOfEntryId}
           onUserInteraction={handleManualNavigation}
           onDisableFollow={handleDisableFollow}
           onKeyDown={stableOnListKeyDown}
@@ -3191,7 +3200,7 @@ export default function App(): JSX.Element {
               if (entry._id !== undefined) {
                 setSelected(new Set([entry._id]));
                 // Scroll to entry
-                const idx = viOfGlobal(entry._id);
+                const idx = positionOfEntryId(entry._id);
                 if (idx >= 0) {
                   virtualListRef.current?.scrollToIndex(idx, "center");
                 }

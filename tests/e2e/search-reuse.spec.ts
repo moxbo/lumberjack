@@ -71,7 +71,7 @@ test("keeps a completed filtered view while replacing navigation searches", asyn
     Array.from({ length: 6001 }, (_, index) =>
       JSON.stringify({
         timestamp: new Date(1_700_000_000_000 + index).toISOString(),
-        level: index % 2 ? "ERROR" : "INFO",
+        level: index === 1 ? "FATAL" : index % 2 ? "ERROR" : "INFO",
         logger: "reuse.Search",
         message:
           index === 1001 || index === 5001
@@ -144,11 +144,12 @@ test("keeps a completed filtered view while replacing navigation searches", asyn
     ).toBe(true);
   }
 
-  await window.locator("#filterLevel").selectOption("INFO");
-  await expect(window.locator("#countFiltered")).toHaveText("3001");
+  // The ERROR threshold included the FATAL row; narrowing to FATAL excludes both Beta hits.
+  await window.locator("#filterLevel").selectOption("FATAL");
+  await expect(window.locator("#countFiltered")).toHaveText("1");
   await window.locator("#searchText").fill("needleBeta");
   await window.locator("#searchText").press("Enter");
   await expect(window.locator(".filter-progress")).toHaveCount(0);
   await expect(window.locator("#btnPrevMatch + span")).toHaveText("");
-  await expect(window.locator("#countFiltered")).toHaveText("3001");
+  await expect(window.locator("#countFiltered")).toHaveText("1");
 });

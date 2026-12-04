@@ -8,6 +8,11 @@
 import { utilityProcess, UtilityProcess } from "electron";
 import * as path from "path";
 import log from "electron-log/main";
+import type {
+  FilterOptions,
+  UtilityFilterResult as FilterResult,
+  UtilityFilterStats as FilterStats,
+} from "../types/filter";
 
 // ============================================================================
 // Slim Entry Projection (prevents DataCloneError: out of memory)
@@ -62,40 +67,6 @@ const MAX_ENTRIES_PER_MESSAGE = 50000;
 // ============================================================================
 // Types
 // ============================================================================
-
-interface FilterOptions {
-  stdFiltersEnabled: boolean;
-  filter: {
-    level: string;
-    logger: string;
-    thread: string;
-    message: string;
-  };
-  onlyMarked: boolean;
-  dcFilterEnabled: boolean;
-  dcFilterEntries: Array<{ key: string; value: string; active: boolean }>;
-  timeFilterEnabled: boolean;
-  timeFilterFrom?: string;
-  timeFilterTo?: string;
-}
-
-interface FilterStats {
-  total: number;
-  passed: number;
-  rejectedByOnlyMarked: number;
-  rejectedByLevel: number;
-  rejectedByLogger: number;
-  rejectedByThread: number;
-  rejectedByMessage: number;
-  rejectedByTime: number;
-  rejectedByDC: number;
-  processingTimeMs?: number;
-}
-
-interface FilterResult {
-  filteredIndices: number[];
-  stats: FilterStats;
-}
 
 interface PendingRequest {
   resolve: (result: FilterResult) => void;

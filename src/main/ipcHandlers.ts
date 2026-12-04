@@ -23,6 +23,8 @@ import { IPC_BATCH_SIZE } from "../constants/logViewer";
 import { DEFAULT_SETTINGS } from "../constants/settings";
 import { estimatePayloadBytes } from "../utils/estimatePayloadBytes";
 import type {
+  FilterOptions,
+  FilterResult,
   HttpTailStatusPayload,
   ExportBeginRequest,
   ExportBeginResult,
@@ -1998,27 +2000,9 @@ export function registerIpcHandlers(
         options,
       }: {
         entries: unknown[];
-        options: {
-          stdFiltersEnabled: boolean;
-          filter: {
-            level: string;
-            logger: string;
-            thread: string;
-            message: string;
-          };
-          onlyMarked: boolean;
-          dcFilterEnabled: boolean;
-          dcFilterEntries: Array<{
-            key: string;
-            value: string;
-            active: boolean;
-          }>;
-          timeFilterEnabled: boolean;
-          timeFilterFrom?: string;
-          timeFilterTo?: string;
-        };
+        options: FilterOptions;
       },
-    ) => {
+    ): Promise<FilterResult> => {
       try {
         const filterService = getFilterServiceLazy();
         const result = await filterService.filter(entries, options);

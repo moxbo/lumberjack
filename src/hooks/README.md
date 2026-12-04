@@ -62,6 +62,12 @@ text/mode, filters, relevant marks, database and data generation. New queries an
 `cancelFiltering()` invalidate obsolete results; same-query appends queue behind
 the current scan so continuous input cannot starve results.
 
+The hook's `filteredEntryIds` identify entries; `searchMatchPositions` are
+positions in that filtered result. The UI maps `searchMatchIds` into its current
+visible view before navigating. The wire fields keep their existing names:
+the utility process returns `filteredIndices` as input offsets, which the hook
+converts to IDs before publication.
+
 Completed worker base results are cached independently of navigation text/mode.
 Streaming requests opt into `baseDelta` responses with `reset`, `fromLength`
 and only newly passing references. The hook validates the expected prefix length

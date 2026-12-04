@@ -21,37 +21,12 @@ import { compareByTimestampId } from "../utils/sort";
 import { SortedStore, type SortedSnapshot } from "../utils/sortedSequence";
 import type { ReadonlySequence } from "../utils/readonlySequence";
 import type { FilterProgress } from "../types/filterProgress";
+import type {
+  NavigationFilterOptions as FilterOptions,
+  FilterStats,
+} from "../types/filter";
 export type { FilterProgress } from "../types/filterProgress";
-
-export interface FilterOptions {
-  stdFiltersEnabled: boolean;
-  filter: {
-    level: string;
-    logger: string;
-    thread: string;
-    message: string;
-  };
-  onlyMarked: boolean;
-  dcFilterEnabled: boolean;
-  dcFilterEntries: Array<{ key: string; value: string; active: boolean }>;
-  timeFilterEnabled: boolean;
-  timeFilterFrom?: string;
-  timeFilterTo?: string;
-  navigationSearch?: string;
-  navigationSearchMode?: SearchMode;
-}
-
-export interface FilterStats {
-  total: number;
-  passed: number;
-  rejectedByOnlyMarked: number;
-  rejectedByLevel: number;
-  rejectedByLogger: number;
-  rejectedByThread: number;
-  rejectedByMessage: number;
-  rejectedByTime: number;
-  rejectedByDC: number;
-}
+export type { FilterOptions, FilterStats };
 
 export interface SetEntriesRequest {
   type: "setEntries";

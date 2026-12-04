@@ -21,20 +21,7 @@ export interface RendererLogEntry extends LogEntry {
   _id?: number;
 }
 
-/**
- * Filter statistics for debugging
- */
-export interface FilterStats {
-  total: number;
-  passed: number;
-  rejectedByOnlyMarked: number;
-  rejectedByLevel: number;
-  rejectedByLogger: number;
-  rejectedByThread: number;
-  rejectedByMessage: number;
-  rejectedByTime: number;
-  rejectedByDC: number;
-}
+export type { FilterStats } from "./filter";
 
 /**
  * Elasticsearch form state for the search dialog

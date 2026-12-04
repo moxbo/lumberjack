@@ -3,6 +3,12 @@
  * Defines the typed API surface between main and renderer processes
  */
 
+import type { FilterOptions, UtilityFilterResult } from "./filter";
+export type {
+  FilterOptions,
+  UtilityFilterStats as FilterStats,
+} from "./filter";
+
 export type HttpTailTransferMode = "unknown" | "range" | "full";
 
 export interface ActiveHttpTail {
@@ -664,48 +670,11 @@ export type ElectronAPI = {
 };
 
 /**
- * Filter options for UtilityProcess filtering
- */
-export interface FilterOptions {
-  stdFiltersEnabled: boolean;
-  filter: {
-    level: string;
-    logger: string;
-    thread: string;
-    message: string;
-  };
-  onlyMarked: boolean;
-  dcFilterEnabled: boolean;
-  dcFilterEntries: Array<{ key: string; value: string; active: boolean }>;
-  timeFilterEnabled: boolean;
-  timeFilterFrom?: string;
-  timeFilterTo?: string;
-}
-
-/**
  * Filter result from UtilityProcess
  */
-export interface FilterResult {
+export interface FilterResult extends UtilityFilterResult {
   ok: boolean;
   error?: string;
-  filteredIndices: number[];
-  stats: FilterStats;
-}
-
-/**
- * Filter statistics
- */
-export interface FilterStats {
-  total: number;
-  passed: number;
-  rejectedByOnlyMarked: number;
-  rejectedByLevel: number;
-  rejectedByLogger: number;
-  rejectedByThread: number;
-  rejectedByMessage: number;
-  rejectedByTime: number;
-  rejectedByDC: number;
-  processingTimeMs?: number;
 }
 
 declare global {

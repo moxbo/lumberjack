@@ -31,7 +31,7 @@ export interface VirtualizedLogListProps {
   ref?: Ref<VirtualizedLogListHandle>;
   entries?: ReadonlySequence<object>;
   repository?: LogPayloadRepository;
-  filteredIdx: ReadonlySequence<number>;
+  visibleEntryIds: ReadonlySequence<number>;
   selected: Set<number>;
   marksMap: Record<string, string>;
   search: string;
@@ -54,7 +54,7 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
   ref = null,
   entries = [],
   repository,
-  filteredIdx,
+  visibleEntryIds,
   selected,
   marksMap,
   search,
@@ -77,8 +77,8 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
   );
   const isProgrammaticScrollRef = useRef(false);
   const interactionVersion = useRef(0);
-  const currentView = useRef({ filteredIdx, positionOfId, queryKey });
-  currentView.current = { filteredIdx, positionOfId, queryKey };
+  const currentView = useRef({ visibleEntryIds, positionOfId, queryKey });
+  currentView.current = { visibleEntryIds, positionOfId, queryKey };
   const handleUserInteraction = useCallback(() => {
     interactionVersion.current++;
     isProgrammaticScrollRef.current = false;
@@ -94,18 +94,22 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
   );
 
   const dynamicOverscan =
-    filteredIdx.length > 100000 ? 8 : filteredIdx.length > 50000 ? 10 : 15;
+    visibleEntryIds.length > 100000
+      ? 8
+      : visibleEntryIds.length > 50000
+        ? 10
+        : 15;
 
   const virtualizer = useFixedRowVirtualizer(
     scrollElement,
-    filteredIdx.length,
+    visibleEntryIds.length,
     ROW_HEIGHT,
     dynamicOverscan,
   );
   const currentVirtualizer = useRef(virtualizer);
   currentVirtualizer.current = virtualizer;
   const previousList = useRef({
-    ids: filteredIdx,
+    ids: visibleEntryIds,
     queryKey,
     getScrollOffset: virtualizer.getScrollOffset,
     height: virtualizer.viewportHeight,
@@ -113,14 +117,14 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
   useLayoutEffect(() => {
     const previous = previousList.current;
     previousList.current = {
-      ids: filteredIdx,
+      ids: visibleEntryIds,
       queryKey,
       getScrollOffset: virtualizer.getScrollOffset,
       height: virtualizer.viewportHeight,
     };
     if (
       !scrollElement ||
-      (previous.ids === filteredIdx &&
+      (previous.ids === visibleEntryIds &&
         previous.height === virtualizer.viewportHeight) ||
       previous.queryKey !== queryKey
     )
@@ -128,7 +132,7 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
     const offset = anchoredScrollOffset(
       previous.ids,
       previous.getScrollOffset(),
-      positionOfId ?? ((id) => filteredIdx.indexOf(id)),
+      positionOfId ?? ((id) => visibleEntryIds.indexOf(id)),
       ROW_HEIGHT,
     );
     if (offset !== null && offset !== virtualizer.getScrollOffset()) {
@@ -138,7 +142,7 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
         isProgrammaticScrollRef.current = false;
       });
     }
-  }, [filteredIdx, queryKey, positionOfId, scrollElement, virtualizer]);
+  }, [visibleEntryIds, queryKey, positionOfId, scrollElement, virtualizer]);
 
   const handleScroll = useCallback(() => {
     if (isProgrammaticScrollRef.current || !follow) return;
@@ -152,7 +156,7 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
         virtualizer.scrollToIndex(index, { align });
       },
       scrollToIndexCenter(index) {
-        const id = currentView.current.filteredIdx.at(index);
+        const id = currentView.current.visibleEntryIds.at(index);
         const query = currentView.current.queryKey;
         const interaction = interactionVersion.current;
         isProgrammaticScrollRef.current = true;
@@ -169,7 +173,7 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
           }
           const currentIndex =
             currentView.current.positionOfId?.(id) ??
-            currentView.current.filteredIdx.indexOf(id);
+            currentView.current.visibleEntryIds.indexOf(id);
           if (currentIndex >= 0)
             currentVirtualizer.current.scrollToIndex(currentIndex, {
               align: "auto",
@@ -180,7 +184,7 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
         });
       },
       scrollAfterFilterChange(index) {
-        const id = currentView.current.filteredIdx.at(index);
+        const id = currentView.current.visibleEntryIds.at(index);
         const query = currentView.current.queryKey;
         const interaction = interactionVersion.current;
         isProgrammaticScrollRef.current = true;
@@ -195,7 +199,7 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
           }
           const currentIndex =
             currentView.current.positionOfId?.(id) ??
-            currentView.current.filteredIdx.indexOf(id);
+            currentView.current.visibleEntryIds.indexOf(id);
           if (currentIndex >= 0)
             currentVirtualizer.current.scrollToIndex(currentIndex, {
               align: "center",
@@ -214,10 +218,10 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
     () =>
       repository
         ? virtualItems
-            .map((virtualItem) => filteredIdx.at(virtualItem.index))
+            .map((virtualItem) => visibleEntryIds.at(virtualItem.index))
             .filter((id): id is number => id !== undefined)
         : [],
-    [filteredIdx, repository, virtualItems],
+    [visibleEntryIds, repository, virtualItems],
   );
   const handleHydrationError = useCallback(
     (error: unknown) => logger.error("Loading visible log rows failed:", error),
@@ -293,9 +297,10 @@ export const VirtualizedLogList = memo(function VirtualizedLogList({
       >
         {virtualItems.map((virtualItem) => {
           const visualIndex = virtualItem.index;
-          if (visualIndex < 0 || visualIndex >= filteredIdx.length) return null;
+          if (visualIndex < 0 || visualIndex >= visibleEntryIds.length)
+            return null;
 
-          const globalIdx = filteredIdx.at(visualIndex)!;
+          const globalIdx = visibleEntryIds.at(visualIndex)!;
           const entry = repository
             ? hydratedPayloads.get(globalIdx)
             : (entries.at(globalIdx) as Record<string, unknown> | undefined);

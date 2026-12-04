@@ -15,26 +15,14 @@ import { parentPort } from "node:worker_threads";
 
 import { compileDcFilter, matchesCompiledDcFilter } from "../utils/dcMatch";
 import { compileLevelFilter } from "../utils/levelFilter";
+import type {
+  FilterOptions,
+  FilterStats as SharedFilterStats,
+} from "../types/filter";
 
 // ============================================================================
 // Types
 // ============================================================================
-
-interface FilterOptions {
-  stdFiltersEnabled: boolean;
-  filter: {
-    level: string;
-    logger: string;
-    thread: string;
-    message: string;
-  };
-  onlyMarked: boolean;
-  dcFilterEnabled: boolean;
-  dcFilterEntries: Array<{ key: string; value: string; active: boolean }>;
-  timeFilterEnabled: boolean;
-  timeFilterFrom?: string;
-  timeFilterTo?: string;
-}
 
 interface FilterRequest {
   type: "filter";
@@ -50,16 +38,7 @@ interface FilterResponse {
   stats: FilterStats;
 }
 
-interface FilterStats {
-  total: number;
-  passed: number;
-  rejectedByOnlyMarked: number;
-  rejectedByLevel: number;
-  rejectedByLogger: number;
-  rejectedByThread: number;
-  rejectedByMessage: number;
-  rejectedByTime: number;
-  rejectedByDC: number;
+interface FilterStats extends SharedFilterStats {
   processingTimeMs: number;
 }
 

@@ -11,7 +11,11 @@
  * - Bessere Performance bei großen Datensätzen (>5000 Entries)
  */
 import { useState, useEffect, useRef, useCallback } from "preact/hooks";
-import { msgMatches, type SearchMode } from "../utils/msgFilter";
+import { msgMatches } from "../utils/msgFilter";
+import type {
+  NavigationFilterOptions as FilterOptions,
+  FilterStats,
+} from "../types/filter";
 import { entrySignature } from "../utils/entryUtils";
 import {
   MetadataSnapshot,
@@ -39,35 +43,7 @@ import { compareByTimestampId } from "../utils/sort";
 import { VisibilityScheduler } from "../utils/visibilityScheduler";
 import type { FilterDiagnostics } from "../renderer/filterDiagnostics";
 
-export interface FilterOptions {
-  stdFiltersEnabled: boolean;
-  filter: {
-    level: string;
-    logger: string;
-    thread: string;
-    message: string;
-  };
-  onlyMarked: boolean;
-  dcFilterEnabled: boolean;
-  dcFilterEntries: Array<{ key: string; value: string; active: boolean }>;
-  timeFilterEnabled: boolean;
-  timeFilterFrom?: string;
-  timeFilterTo?: string;
-  navigationSearch?: string;
-  navigationSearchMode?: SearchMode;
-}
-
-export interface FilterStats {
-  total: number;
-  passed: number;
-  rejectedByOnlyMarked: number;
-  rejectedByLevel: number;
-  rejectedByLogger: number;
-  rejectedByThread: number;
-  rejectedByMessage: number;
-  rejectedByTime: number;
-  rejectedByDC: number;
-}
+export type { FilterOptions, FilterStats };
 
 export interface PagedFilterConfig {
   paged: true;
@@ -81,8 +57,8 @@ export interface PagedFilterConfig {
 }
 
 export interface UseFilterWorkerResult {
-  filteredIndices: ReadonlySequence<number>;
-  searchMatchIndices: ReadonlySequence<number>;
+  filteredEntryIds: ReadonlySequence<number>;
+  searchMatchPositions: ReadonlySequence<number>;
   searchMatchIds: ReadonlySequence<number>;
   isFiltering: boolean;
   progress: FilterProgress | null;
@@ -261,10 +237,10 @@ export function useFilterWorker(
 ): UseFilterWorkerResult {
   const diagnosticsRef = useRef(diagnostics);
   diagnosticsRef.current = diagnostics;
-  const [filteredIndices, setFilteredIndices] = useState<
+  const [filteredEntryIds, setFilteredEntryIds] = useState<
     ReadonlySequence<number>
   >([]);
-  const [searchMatchIndices, setSearchMatchIndices] = useState<
+  const [searchMatchPositions, setSearchMatchPositions] = useState<
     ReadonlySequence<number>
   >([]);
   const [isFiltering, setIsFiltering] = useState(false);
@@ -347,14 +323,14 @@ export function useFilterWorker(
       localBaseRef.current = null;
       pendingBaseGenerationRef.current = undefined;
       renderedBaseCountRef.current = undefined;
-      setFilteredIndices([]);
+      setFilteredEntryIds([]);
       setStats(null);
     }
     deltaMatchesRef.current = null;
     matchStoreRef.current = new SortedStore();
     matchRequestRef.current = undefined;
     queuedFallbackRef.current = null;
-    setSearchMatchIndices([]);
+    setSearchMatchPositions([]);
     setSearchMatchIds([]);
     setProgress(null);
     setIsFiltering(false);
@@ -531,8 +507,8 @@ export function useFilterWorker(
             !data.partial,
           );
           setError(null);
-          if (baseToPublish) setFilteredIndices(baseToPublish);
-          setSearchMatchIndices(nextMatchIndices);
+          if (baseToPublish) setFilteredEntryIds(baseToPublish);
+          setSearchMatchPositions(nextMatchIndices);
           setSearchMatchIds(nextMatches);
           if (data.progress) {
             setProgress({
@@ -915,13 +891,13 @@ export function useFilterWorker(
         if (baseChanged) {
           resultStoreRef.current = null;
           renderedBaseCountRef.current = undefined;
-          setFilteredIndices([]);
+          setFilteredEntryIds([]);
           setStats(null);
         }
         deltaMatchesRef.current = null;
         matchStoreRef.current = new SortedStore();
         matchRequestRef.current = undefined;
-        setSearchMatchIndices([]);
+        setSearchMatchPositions([]);
         setSearchMatchIds([]);
         setProgress({
           processed: 0,
@@ -944,7 +920,7 @@ export function useFilterWorker(
         if (!isCurrent() || requestId < lastAppliedRequestRef.current) return;
         lastAppliedRequestRef.current = requestId;
         diagnosticsRef.current?.published(requestId, result.stats, !partial);
-        setFilteredIndices(result.indices);
+        setFilteredEntryIds(result.indices);
         if (!partial && !config?.paged) {
           localBaseRef.current = {
             generation: baseGeneration,
@@ -955,7 +931,7 @@ export function useFilterWorker(
           };
           renderedBaseCountRef.current = result.stats.total;
         }
-        setSearchMatchIndices(result.searchMatchIndices);
+        setSearchMatchPositions(result.searchMatchIndices);
         setSearchMatchIds(
           result.searchMatchIndices.map((index) => result.indices[index]!),
         );
@@ -1210,8 +1186,8 @@ export function useFilterWorker(
   );
 
   return {
-    filteredIndices,
-    searchMatchIndices,
+    filteredEntryIds,
+    searchMatchPositions,
     searchMatchIds,
     isFiltering,
     progress,
