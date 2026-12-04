@@ -14,6 +14,7 @@ export { useHttpPolling } from "./useHttpPolling";
 export { useElasticSearch } from "./useElasticSearch";
 export type { UseElasticSearchOptions } from "./useElasticSearch";
 export { useEntryManagement } from "./useEntryManagement";
+export { useLogImport } from "./useLogImport";
 export { useKeyboardNavigation } from "./useKeyboardNavigation";
 export { useResizable } from "./useResizable";
 export { useFeatureFlags } from "./useFeatureFlags";

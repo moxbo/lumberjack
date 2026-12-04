@@ -25,11 +25,6 @@ import {
   patchSettings,
   patchSettingsQuiet,
   openFiles as typedOpenFiles,
-  parseRawDrops as typedParseRawDrops,
-  streamAck as typedStreamAck,
-  streamCancel as typedStreamCancel,
-  streamParsePaths as typedStreamParsePaths,
-  streamReady as typedStreamReady,
   tcpStart as typedTcpStart,
   tcpStop as typedTcpStop,
   httpLoadOnce as typedHttpLoadOnce,
@@ -38,9 +33,6 @@ import {
   liveSetPaused as typedLiveSetPaused,
   onAppend as typedOnAppend,
   onMenu as typedOnMenu,
-  onStreamChunk as typedOnStreamChunk,
-  onStreamComplete as typedOnStreamComplete,
-  onStreamError as typedOnStreamError,
   onTcpStatus as typedOnTcpStatus,
   onWindowFocus as typedOnWindowFocus,
 } from "../utils/typedApi";
@@ -49,7 +41,7 @@ import type {
   HttpPollFormState,
   FilterStats,
 } from "../types/renderer";
-import type { StreamParseChunk, StreamParsePathsResult } from "../types/ipc";
+import type { LogEntry } from "../types/ipc";
 import {
   DEFAULT_SETTINGS,
   isValidPollIntervalSec,
@@ -88,6 +80,7 @@ import {
   useHttpTail,
   useResizeHandlers,
   useEntryManagement,
+  useLogImport,
   useCommands,
   useFilterWorker,
   useA11yAnnouncer,
@@ -621,28 +614,25 @@ export default function App(): JSX.Element {
    * gefunden wurden – Tail-Streaming-Batches (TCP/HTTP) bleiben damit
    * vollständig kostenfrei.
    */
-  const hydrateMarksFromEntries = useCallback(
-    (importedEntries: any[] | undefined | null) => {
-      if (!importedEntries || importedEntries.length === 0) return;
-      setMarksMap((current) => {
-        let next: Record<string, string> | null = null;
-        for (let i = 0; i < importedEntries.length; i++) {
-          const e = importedEntries[i];
-          const m = e?._mark;
-          if (typeof m !== "string" || !m) continue;
-          const sig = compactEntrySignature(e);
-          if (!sig || (next ?? current)[sig] === m) continue;
-          if (!next) next = { ...current };
-          next[sig] = m;
-        }
-        return next ?? current;
-      });
-    },
-    [],
-  );
+  const hydrateMarksFromEntries = useCallback((importedEntries: LogEntry[]) => {
+    if (!importedEntries.length) return;
+    setMarksMap((current) => {
+      let next: Record<string, string> | null = null;
+      for (let i = 0; i < importedEntries.length; i++) {
+        const e = importedEntries[i];
+        const m = e?._mark;
+        if (typeof m !== "string" || !m) continue;
+        const sig = compactEntrySignature(e);
+        if (!sig || (next ?? current)[sig] === m) continue;
+        if (!next) next = { ...current };
+        next[sig] = m;
+      }
+      return next ?? current;
+    });
+  }, []);
 
   // Busy helper
-  const [busy, setBusy] = useState<boolean>(false);
+  const [otherBusy, setOtherBusy] = useState(false);
   const [clearRequested, setClearing] = useState(false);
   const clearing = clearRequested || isClearing;
   const clearingRef = useRef(false);
@@ -657,167 +647,33 @@ export default function App(): JSX.Element {
     return () => query.removeEventListener("change", update);
   }, []);
   const effectiveDetailLayout = compactWorkspace ? "bottom" : detailLayout;
-  const [importProgress, setImportProgress] = useState<{
-    processedEntries: number;
-    totalEntries?: number;
-    bytesRead?: number;
-    totalBytes?: number;
-    filePath?: string;
-    fileIndex?: number;
-    totalFiles?: number;
-  } | null>(null);
-  const activeStreamSessionRef = useRef<string | null>(null);
-  const activeStreamCleanupRef = useRef<(() => void) | null>(null);
+  const { importLogs, importProgress, cancelImports } = useLogImport({
+    appendEntries: appendEntriesAsync,
+    finishStreamedImport,
+    getDataGeneration,
+    onEntriesPersisted: hydrateMarksFromEntries,
+    isClearing: () => clearingRef.current || isClearing,
+    unknownError: () => tRef.current("status.errorUnknown"),
+  });
+  const busy = otherBusy || importProgress !== null;
   const withBusy = async (fn: () => Promise<void>) => {
-    setBusy(true);
+    setOtherBusy(true);
     try {
       await fn();
     } finally {
-      setBusy(false);
+      setOtherBusy(false);
     }
   };
 
-  const persistImportedEntries = useCallback(
-    async (importedEntries: any[] | undefined | null): Promise<void> => {
-      if (!importedEntries || importedEntries.length === 0) return;
-      setImportProgress({
-        processedEntries: 0,
-        totalEntries: importedEntries.length,
-      });
-      try {
-        await appendEntriesAsync(importedEntries, {
-          onProgress: (processed, total) =>
-            setImportProgress({
-              processedEntries: processed,
-              totalEntries: total,
-            }),
-        });
-        hydrateMarksFromEntries(importedEntries);
-      } finally {
-        setImportProgress(null);
-      }
-    },
-    [appendEntriesAsync, hydrateMarksFromEntries],
-  );
-
-  const persistStreamedEntries = useCallback(
-    async (sessionId: string): Promise<void> => {
-      const generation = getDataGeneration();
-      activeStreamSessionRef.current = sessionId;
-      setImportProgress({ processedEntries: 0, bytesRead: 0, totalBytes: 0 });
-      let persistedEntries = 0;
-
-      await new Promise<void>((resolve, reject) => {
-        let cancelled = false;
-        const cleanup = (): void => {
-          offChunk();
-          offComplete();
-          offError();
-          if (activeStreamSessionRef.current === sessionId) {
-            activeStreamSessionRef.current = null;
-          }
-          if (activeStreamCleanupRef.current === cancel) {
-            activeStreamCleanupRef.current = null;
-          }
-        };
-        const cancel = (): void => {
-          cancelled = true;
-          typedStreamCancel(sessionId);
-          cleanup();
-          reject(new DOMException("Stream import cancelled", "AbortError"));
-        };
-
-        const handleChunk = (chunk: StreamParseChunk): void => {
-          if (chunk.sessionId !== sessionId) return;
-          if (getDataGeneration() !== generation) {
-            cancel();
-            return;
-          }
-          void (async () => {
-            try {
-              if (chunk.entries.length > 0) {
-                await appendEntriesAsync(chunk.entries as any[], {
-                  deferPartialSearchPage: true,
-                  onProgress: (processed) =>
-                    setImportProgress({
-                      processedEntries: persistedEntries + processed,
-                      bytesRead: chunk.bytesRead,
-                      totalBytes: chunk.totalBytes,
-                      filePath: chunk.filePath,
-                      fileIndex: chunk.fileIndex,
-                      totalFiles: chunk.totalFiles,
-                    }),
-                });
-                persistedEntries += chunk.entries.length;
-                hydrateMarksFromEntries(chunk.entries as any[]);
-              }
-              if (chunk.done && chunk.fileIndex === chunk.totalFiles - 1) {
-                await finishStreamedImport(generation);
-              }
-              if (cancelled) return;
-              setImportProgress({
-                processedEntries: persistedEntries,
-                bytesRead: chunk.bytesRead,
-                totalBytes: chunk.totalBytes,
-                filePath: chunk.filePath,
-                fileIndex: chunk.fileIndex,
-                totalFiles: chunk.totalFiles,
-              });
-              typedStreamAck(sessionId, chunk.chunkIndex);
-            } catch (error) {
-              typedStreamCancel(sessionId);
-              cleanup();
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          })();
-        };
-
-        const offChunk = typedOnStreamChunk(handleChunk);
-        const offComplete = typedOnStreamComplete((result) => {
-          if (result.sessionId !== sessionId) return;
-          cleanup();
-          if (result.errors.length > 0) {
-            reject(new Error(result.errors.join("\n")));
-          } else {
-            resolve();
-          }
-        });
-        const offError = typedOnStreamError((error) => {
-          if (error.sessionId !== sessionId) return;
-          cleanup();
-          reject(new Error(error.error));
-        });
-        activeStreamCleanupRef.current = cancel;
-        typedStreamReady(sessionId);
-      }).finally(() => {
-        if (activeStreamSessionRef.current === sessionId) {
-          activeStreamSessionRef.current = null;
-        }
-        setImportProgress(null);
-      });
-    },
-    [
-      appendEntriesAsync,
-      finishStreamedImport,
-      getDataGeneration,
-      hydrateMarksFromEntries,
-    ],
-  );
-
-  const importPaths = useCallback(
-    async (paths: string[]): Promise<void> => {
-      const result: StreamParsePathsResult = await typedStreamParsePaths(paths);
-      if ("streamed" in result) {
-        await persistStreamedEntries(result.sessionId);
-        return;
-      }
-      if (!result.ok) {
-        throw new Error(result.error || tRef.current("status.errorUnknown"));
-      }
-      await persistImportedEntries(result.entries as any[]);
-    },
-    [persistImportedEntries, persistStreamedEntries],
-  );
+  const openLogs = useStableCallback(async () => {
+    if (busy) return;
+    try {
+      await importLogs({ kind: "dialog" });
+    } catch (error) {
+      logger.error("Open file failed:", error);
+      showAlert(error instanceof Error ? error.message : String(error));
+    }
+  });
 
   // Elasticsearch search state + flow (search, pagination, "load more").
   const {
@@ -847,6 +703,7 @@ export default function App(): JSX.Element {
     closeTimeDialog: () => setShowTimeDialog(false),
     onReplaceReset: async () => {
       // Vollständiges Zurücksetzen: alle vorhandenen Einträge entfernen
+      cancelImports();
       await clearEntries();
       setSelected(new Set());
       // LoggingStore zurücksetzen (MDC etc.)
@@ -1777,14 +1634,6 @@ export default function App(): JSX.Element {
   useEffect(() => {
     tcpPortRef.current = tcpPort;
   }, [tcpPort]);
-  useEffect(
-    () => () => {
-      if (activeStreamSessionRef.current) {
-        activeStreamCleanupRef.current?.();
-      }
-    },
-    [],
-  );
 
   // IPC listeners setup (deferred to not block rendering)
   // IMPORTANT: This effect should only run ONCE on mount to avoid duplicate listeners
@@ -1842,12 +1691,7 @@ export default function App(): JSX.Element {
           try {
             switch (cmd.type) {
               case "open-files": {
-                await withBusy(async () => {
-                  const paths = await typedOpenFiles();
-                  if (paths && paths.length) {
-                    await importPaths(paths);
-                  }
-                });
+                await openLogs();
                 break;
               }
               case "open-settings": {
@@ -2016,43 +1860,28 @@ export default function App(): JSX.Element {
   useEffect(() => {
     const mgr = new DragAndDropManager({
       onFiles: async (paths) => {
-        await withBusy(async () => {
-          try {
-            await importPaths(paths);
-          } catch (error) {
-            showAlertRef.current(
-              tRef.current("errors.dropLoadError", {
-                message:
-                  error instanceof Error
-                    ? error.message
-                    : tRef.current("status.errorUnknown"),
-              }),
-            );
-          }
-        });
+        try {
+          await importLogs({ kind: "paths", paths });
+        } catch (error) {
+          showAlertRef.current(
+            tRef.current("errors.dropLoadError", {
+              message: error instanceof Error ? error.message : String(error),
+            }),
+          );
+        }
       },
       onActiveChange: (active) => setDragActive(active),
       onRawFiles: async (files) => {
-        await withBusy(async () => {
-          try {
-            const res = await typedParseRawDrops(files);
-            if (res?.ok) {
-              await persistImportedEntries(res.entries as any[]);
-            } else
-              showAlertRef.current(
-                tRef.current("errors.dropLoadError", {
-                  message: res?.error || tRef.current("status.errorUnknown"),
-                }),
-              );
-          } catch (e) {
-            logger.error("Error reading files (drop raw data):", e);
-            showAlertRef.current(
-              tRef.current("errors.fileReadError", {
-                message: e instanceof Error ? e.message : String(e),
-              }),
-            );
-          }
-        });
+        try {
+          await importLogs({ kind: "raw", files });
+        } catch (error) {
+          logger.error("Error reading dropped files:", error);
+          showAlertRef.current(
+            tRef.current("errors.fileReadError", {
+              message: error instanceof Error ? error.message : String(error),
+            }),
+          );
+        }
       },
     });
     mgr.attach();
@@ -2182,7 +2011,7 @@ export default function App(): JSX.Element {
     clearingRef.current = true;
     setClearing(true);
     try {
-      activeStreamCleanupRef.current?.();
+      cancelImports();
       await clearEntries();
     } catch (error) {
       logger.error("Clearing logs failed:", error);
@@ -2207,19 +2036,6 @@ export default function App(): JSX.Element {
       showAlert(t("errors.resetLoggingStoreFailed"));
     }
     // HTTP/TCP Status wird NICHT zurückgesetzt, da Verbindungen noch aktiv sein können
-  }
-
-  async function openLogs() {
-    if (busy || clearingRef.current || isClearing) return;
-    try {
-      await withBusy(async () => {
-        const paths = await typedOpenFiles();
-        if (paths?.length) await importPaths(paths);
-      });
-    } catch (error) {
-      logger.error("Open file failed:", error);
-      showAlert(error instanceof Error ? error.message : String(error));
-    }
   }
 
   const exportCurrentView = useStableCallback(async () => {

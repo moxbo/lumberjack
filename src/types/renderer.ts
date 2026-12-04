@@ -81,6 +81,16 @@ export interface HttpPollFormState {
   intervalSec: number;
 }
 
+export interface ImportProgress {
+  processedEntries: number;
+  totalEntries?: number;
+  bytesRead?: number;
+  totalBytes?: number;
+  filePath?: string;
+  fileIndex?: number;
+  totalFiles?: number;
+}
+
 /**
  * Column resize state
  */

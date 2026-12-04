@@ -5,18 +5,11 @@
  * in the toolbar.
  */
 import type { JSX } from "preact/jsx-runtime";
+import type { ImportProgress } from "../../types/renderer";
 
 export interface StatusSectionProps {
   busy: boolean;
-  importProgress?: {
-    processedEntries: number;
-    totalEntries?: number;
-    bytesRead?: number;
-    totalBytes?: number;
-    filePath?: string;
-    fileIndex?: number;
-    totalFiles?: number;
-  } | null;
+  importProgress?: ImportProgress | null;
   tcpStatus: string;
   httpStatus: string;
   /** Number of currently active HTTP-Tail watchers (0 = hidden). */
@@ -28,8 +21,6 @@ export interface StatusSectionProps {
   nextPollIn: string;
   t: (key: string, params?: Record<string, string>) => string;
 }
-
-type ImportProgress = NonNullable<StatusSectionProps["importProgress"]>;
 
 export function getImportProgressLabels(
   progress: ImportProgress,

@@ -39,6 +39,10 @@ and dialogs in `App.tsx`.
   its integration callbacks rather than a second settings loader.
 - `useFilterState`, `useTimeFilterDialog` and `useElasticSearch` own filter,
   history and Elasticsearch interactions.
+- `useLogImport` owns dialog, path-drop and raw-drop imports. It captures the
+  data generation before opening the picker or requesting a parse. Clear or
+  unmount cancels active streams and invalidates late replies. The stream
+  listeners are installed before readiness and removed on every terminal event.
 - `useAlerts`, `useToasts`, `useContextMenuActions` and `useResizeHandlers`
   isolate dialog, notification and interaction state.
 
