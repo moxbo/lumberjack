@@ -70,6 +70,11 @@ choices include only the listed levels, regardless of letter case. Disabling
 standard filters temporarily bypasses the threshold without clearing the
 selection. Saved filter profiles use the same matrix.
 
+**Statistics** shows the earliest and latest valid timestamps among the visible
+entries, not the current wall clock. Incoming visible rows can extend either
+end of that span. Hidden rows do not affect it; rows without a valid time still
+count toward totals but not the time chart.
+
 ## Live intake limit
 
 Live TCP reception, HTTP polling, HTTP tailing and file watching share a

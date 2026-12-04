@@ -1,4 +1,5 @@
 import type { JSX } from "preact/jsx-runtime";
+import { logTimestampMs } from "./logTimestamp";
 
 // Cache für Level-Klassen (statisch, ändert sich nie)
 const LEVEL_CLASS_MAP: Record<string, string> = {
@@ -23,7 +24,7 @@ const MAX_TS_CACHE_SIZE = 5000;
 export function fmtTimestamp(
   ts: string | number | Date | null | undefined,
 ): string {
-  if (!ts) return "-";
+  if (ts == null || ts === "") return "-";
 
   // Nur string/number cachen, Date-Objekte nicht
   const cacheKey = typeof ts === "string" || typeof ts === "number" ? ts : null;
@@ -34,8 +35,9 @@ export function fmtTimestamp(
   }
 
   try {
-    const d = new Date(ts);
-    if (isNaN(d.getTime())) return String(ts);
+    const millis = logTimestampMs(ts);
+    if (millis === null) return String(ts);
+    const d = new Date(millis);
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");

@@ -1,86 +1,78 @@
-import { describe, expect, it } from "vitest";
-import {
-  KNOWN_LEVELS,
-  levelHistogram,
-  summarise,
-  timeBuckets,
-  topLoggers,
-} from "../analytics";
+import { describe, expect, it, vi } from "vitest";
+import { visibleStatistics } from "../analytics";
+import { fmtTimestamp } from "../format";
 
-const MIXED = [
-  { level: "ERROR", logger: "a", timestamp: 1_700_000_000_000 },
-  { level: "error", logger: "a", timestamp: 1_700_000_001_000 },
-  { level: "INFO", logger: "b", timestamp: 1_700_000_002_000 },
-  { level: "WARN", logger: "b", timestamp: 1_700_000_010_000 },
-  { level: "WARN", logger: "c", timestamp: 1_700_000_020_000 },
-  { level: "FATAL", logger: "a", timestamp: 1_700_000_030_000 },
-  { level: "CUSTOM", logger: "", timestamp: null },
-];
+describe("visible log statistics", () => {
+  const start = Date.UTC(2026, 0, 1);
+  it("uses only the selected IDs and preserves histogram order, ties and span across late entries", () => {
+    const metadata = new Map([
+      [20, { level: "ERROR", logger: "z", timestamp: String(start + 40_000) }],
+      [7, { level: "fatal", logger: "a", timestamp: new Date(start) }],
+      [12, { level: "warning", logger: "z", timestamp: "invalid" }],
+      [3, { level: "WARN", logger: "a", timestamp: start + 40_000 }],
+      [99, { level: "", logger: "", timestamp: null }],
+      [15, { level: "DEBUG", logger: "hidden", timestamp: start - 99_000 }],
+    ]);
+    const lookup = vi.fn((id: number) => metadata.get(id));
+    const stats = visibleStatistics([20, 7, 12, 3, 99, 404], lookup);
+    expect(lookup.mock.calls.flat()).not.toContain(15);
+    expect(stats.summary).toEqual({
+      total: 5,
+      uniqueLoggers: 2,
+      errorCount: 2,
+      warnCount: 2,
+      startMs: start,
+      endMs: start + 40_000,
+    });
+    expect(stats.histogram.map((row) => row.level)).toEqual([
+      "WARN",
+      "ERROR",
+      "FATAL",
+      "UNKNOWN",
+      "WARNING",
+    ]);
+    expect(
+      stats.histogram.every((row) => row.count === 1 && row.share === 0.2),
+    ).toBe(true);
+    expect(stats.top).toEqual([
+      { logger: "a", count: 2 },
+      { logger: "z", count: 2 },
+    ]);
+    expect(stats.buckets).toEqual([
+      { startMs: start, count: 1 },
+      { startMs: start + 40_000, count: 2 },
+    ]);
+  });
 
-describe("levelHistogram", () => {
-  it("counts case-insensitively and orders by KNOWN_LEVELS first", () => {
-    const h = levelHistogram(MIXED);
-    const lvls = h.map((b) => b.level);
-    // Known levels appear in their canonical order.
-    const knownInOrder = lvls.filter((l) => KNOWN_LEVELS.includes(l));
-    const expected = KNOWN_LEVELS.filter((l) => lvls.includes(l));
-    expect(knownInOrder).toEqual(expected);
-    // CUSTOM is at the end.
-    expect(lvls[lvls.length - 1]).toBe("CUSTOM");
-  });
-  it("share sums to 1 (within rounding)", () => {
-    const h = levelHistogram(MIXED);
-    const sum = h.reduce((s, b) => s + b.share, 0);
-    expect(Math.abs(sum - 1)).toBeLessThan(1e-9);
-  });
-  it("ERROR count is 2 (case-insensitive)", () => {
-    const h = levelHistogram(MIXED);
-    expect(h.find((b) => b.level === "ERROR")?.count).toBe(2);
-  });
-});
-
-describe("topLoggers", () => {
-  it("returns descending counts and respects limit", () => {
-    const t = topLoggers(MIXED, 2);
-    expect(t).toHaveLength(2);
-    expect(t[0]?.count).toBeGreaterThanOrEqual(t[1]?.count ?? 0);
-  });
-  it("ignores empty logger names", () => {
-    const t = topLoggers(MIXED, 10);
-    expect(t.find((x) => x.logger === "")).toBeUndefined();
-  });
-});
-
-describe("timeBuckets", () => {
-  it("returns sorted buckets", () => {
-    const buckets = timeBuckets(MIXED, 5);
-    for (let i = 1; i < buckets.length; i++) {
-      expect(buckets[i]!.startMs).toBeGreaterThan(buckets[i - 1]!.startMs);
+  it("counts entries without inventing timestamps, including for an empty view", () => {
+    const timestamps = [null, "", "not a timestamp", NaN, new Date(NaN)];
+    for (const ids of [[], timestamps.map((_, i) => i)]) {
+      const { summary, buckets } = visibleStatistics(ids, (id) => ({
+        timestamp: timestamps[id],
+      }));
+      expect(summary).toMatchObject({
+        total: ids.length,
+        startMs: null,
+        endMs: null,
+        uniqueLoggers: 0,
+      });
+      expect(buckets).toEqual([]);
     }
   });
-  it("returns empty array when no parseable timestamps", () => {
-    expect(
-      timeBuckets([{ level: "INFO", logger: "x", timestamp: null }]),
-    ).toEqual([]);
-  });
-});
 
-describe("summarise", () => {
-  it("counts errors (incl. FATAL) and warnings (incl. WARNING)", () => {
-    const s = summarise([
-      { level: "ERROR" },
-      { level: "FATAL" },
-      { level: "WARN" },
-      { level: "WARNING" },
-      { level: "INFO" },
-    ]);
-    expect(s.total).toBe(5);
-    expect(s.errorCount).toBe(2);
-    expect(s.warnCount).toBe(2);
-  });
-  it("computes start/end timestamps from valid entries", () => {
-    const s = summarise(MIXED);
-    expect(s.startMs).toBe(1_700_000_000_000);
-    expect(s.endMs).toBe(1_700_000_030_000);
+  it("keeps the top ten loggers and shares adding up to one", () => {
+    const ids = Array.from({ length: 12 }, (_, id) => id);
+    const result = visibleStatistics([...ids, 11], (id) => ({
+      logger: `s${id}`,
+      level: id % 2 ? "info" : "INFO",
+      timestamp: 0,
+    }));
+    expect(result.top).toHaveLength(10);
+    expect(result.top[0]).toEqual({ logger: "s11", count: 2 });
+    expect(result.histogram).toEqual([{ level: "INFO", count: 13, share: 1 }]);
+    expect(result.buckets).toEqual([{ startMs: 0, count: 13 }]);
+    expect(fmtTimestamp(0)).toBe(fmtTimestamp(new Date(0)));
+    expect(fmtTimestamp("0")).toBe(fmtTimestamp(0));
+    expect(fmtTimestamp(String(start))).toBe(fmtTimestamp(start));
   });
 });

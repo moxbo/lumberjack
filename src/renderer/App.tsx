@@ -1925,19 +1925,6 @@ export default function App(): JSX.Element {
     return { firstTs: minRaw, lastTs: maxRaw };
   }, [entries, showTimeDialog]);
 
-  const filteredStatsEntries = useMemo(() => {
-    if (!showStatsDialog) return [];
-    const visibleIds = new Set(visibleEntryIds);
-    return entries.flatMap((entry) => {
-      if (!visibleIds.has(entry._id)) return [];
-      const timestamp =
-        entry.timestamp instanceof Date
-          ? entry.timestamp.getTime()
-          : entry.timestamp;
-      return [{ level: entry.level, logger: entry.logger, timestamp }];
-    });
-  }, [entries, visibleEntryIds, showStatsDialog]);
-
   const [traceTimelineEntries, setTraceTimelineEntries] = useState<any[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -3179,12 +3166,11 @@ export default function App(): JSX.Element {
       {showStatsDialog && (
         <Suspense fallback={null}>
           <StatsDialog
-            open={showStatsDialog}
-            entries={filteredStatsEntries}
+            visibleEntryIds={visibleEntryIds}
+            getMetadata={getMetadata}
             totalEntries={entries.length}
             onClose={() => setShowStatsDialog(false)}
             t={t}
-            fmtTimestamp={(v) => fmtTimestamp(v as any)}
           />
         </Suspense>
       )}

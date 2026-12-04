@@ -1,20 +1,16 @@
 import { useMemo } from "preact/hooks";
 import type { JSX } from "preact/jsx-runtime";
-import {
-  levelHistogram,
-  summarise,
-  timeBuckets,
-  topLoggers,
-  type AnalyticsEntry,
-} from "../../utils/analytics";
+import { visibleStatistics } from "../../utils/analytics";
+import type { PagedEntryMetadata } from "../../hooks/useEntryManagement";
+import type { ReadonlySequence } from "../../utils/readonlySequence";
+import { fmtTimestamp } from "../../utils/format";
 
 interface Props {
-  open: boolean;
-  entries: AnalyticsEntry[];
+  visibleEntryIds: ReadonlySequence<number>;
+  getMetadata: (id: number) => PagedEntryMetadata | undefined;
   totalEntries: number;
   onClose: () => void;
   t: (key: string, params?: Record<string, string>) => string;
-  fmtTimestamp: (v: unknown) => string;
 }
 
 const LEVEL_COLOR: Record<string, string> = {
@@ -27,18 +23,11 @@ const LEVEL_COLOR: Record<string, string> = {
   FATAL: "var(--color-level-fatal, #dc2626)",
 };
 
-export function StatsDialog(props: Props): JSX.Element | null {
-  const summary = useMemo(() => summarise(props.entries), [props.entries]);
-  const histogram = useMemo(
-    () => levelHistogram(props.entries),
-    [props.entries],
+export function StatsDialog(props: Props): JSX.Element {
+  const { summary, histogram, top, buckets } = useMemo(
+    () => visibleStatistics(props.visibleEntryIds, props.getMetadata),
+    [props.visibleEntryIds, props.getMetadata],
   );
-  const top = useMemo(() => topLoggers(props.entries, 10), [props.entries]);
-  const buckets = useMemo(
-    () => timeBuckets(props.entries, 40),
-    [props.entries],
-  );
-  if (!props.open) return null;
   const t = props.t;
   const maxBucket = buckets.reduce((m, b) => Math.max(m, b.count), 1);
   const maxLevel = histogram.reduce((m, b) => Math.max(m, b.count), 1);
@@ -90,8 +79,7 @@ export function StatsDialog(props: Props): JSX.Element | null {
 
         {summary.startMs != null && summary.endMs != null && (
           <p className="stats-timespan">
-            {props.fmtTimestamp(summary.startMs)} —{" "}
-            {props.fmtTimestamp(summary.endMs)}
+            {fmtTimestamp(summary.startMs)} — {fmtTimestamp(summary.endMs)}
           </p>
         )}
 
@@ -157,7 +145,7 @@ export function StatsDialog(props: Props): JSX.Element | null {
                 <div
                   key={b.startMs}
                   className="stats-spark-bar"
-                  title={props.fmtTimestamp(b.startMs) + ": " + String(b.count)}
+                  title={fmtTimestamp(b.startMs) + ": " + String(b.count)}
                   style={{
                     height:
                       Math.max(2, (b.count / maxBucket) * 100).toString() + "%",

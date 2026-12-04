@@ -1,5 +1,6 @@
 // Generic sorting helpers for log entries
 // compareByTimestampId: ascending by timestamp with sub-millisecond precision if available; ties and invalid timestamps by _id
+import { logTimestampMs } from "./logTimestamp";
 
 // Cache für Timestamp-Parsing - reduziert teure Date-Operationen
 // Begrenzte Größe um Memory-Leaks zu vermeiden
@@ -48,12 +49,8 @@ function toMillisEx(ts: unknown): {
   }
 
   try {
-    // Ensure ts is a valid Date constructor argument
-    const dateArg =
-      typeof ts === "string" || typeof ts === "number" ? ts : String(ts);
-    const d = new Date(dateArg);
-    const ms = d.getTime();
-    if (!Number.isFinite(ms)) {
+    const ms = logTimestampMs(ts);
+    if (ms === null) {
       const result = { valid: false, ms: NaN, extra: 0 };
       if (cacheKey !== null) {
         // Cache invalid results too
