@@ -3,6 +3,7 @@
  */
 
 import type { LogEntry } from "./ipc";
+export type { SettingsTab } from "./ipc";
 
 /**
  * Extended log entry with UI-specific fields
@@ -12,11 +13,6 @@ export interface UILogEntry extends LogEntry {
   _matchesMsgFilter?: boolean;
   _matchesDC?: boolean;
 }
-
-/**
- * Settings dialog tab
- */
-export type SettingsTab = "general" | "tcp" | "http" | "elastic" | "file-log";
 
 /**
  * Theme mode

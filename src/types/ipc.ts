@@ -329,12 +329,19 @@ export interface HttpPollError {
   error: string;
 }
 
-/**
- * Menu command types
- */
+export type SettingsTab =
+  | "general"
+  | "tcp"
+  | "http"
+  | "elastic"
+  | "logging"
+  | "appearance"
+  | "features";
+
+/** Commands sent by the native menu to a renderer via `menu:cmd`. */
 export type MenuCommand =
   | { type: "open-files" }
-  | { type: "open-settings"; tab?: string }
+  | { type: "open-settings"; tab?: SettingsTab }
   | { type: "http-load" }
   | { type: "http-start-poll" }
   | { type: "http-stop-poll" }
@@ -344,7 +351,9 @@ export type MenuCommand =
   | { type: "tcp-start" }
   | { type: "tcp-stop" }
   | { type: "window-title" }
-  | { type: "export-view" };
+  | { type: "export-view" }
+  | { type: "show-help" }
+  | { type: "toggle-follow" };
 
 /**
  * Supported export formats.

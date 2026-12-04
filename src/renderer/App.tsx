@@ -1840,8 +1840,7 @@ export default function App(): JSX.Element {
       {
         const off = typedOnMenu(async (cmd) => {
           try {
-            const { type, tab } = (cmd as any) || ({} as any);
-            switch (type) {
+            switch (cmd.type) {
               case "open-files": {
                 await withBusy(async () => {
                   const paths = await typedOpenFiles();
@@ -1852,7 +1851,7 @@ export default function App(): JSX.Element {
                 break;
               }
               case "open-settings": {
-                await openSettingsModal(tab);
+                await openSettingsModal(cmd.tab);
                 break;
               }
               case "tcp-start": {
@@ -1946,6 +1945,10 @@ export default function App(): JSX.Element {
                 break;
               }
               default:
+                logger.warn(
+                  "Unhandled native menu command:",
+                  cmd satisfies never,
+                );
                 break;
             }
           } catch (e) {

@@ -4,6 +4,7 @@
  */
 
 import type { LogEntry } from "./ipc";
+export type { SettingsTab } from "./ipc";
 
 /**
  * Extended LogEntry type for renderer with additional display properties
@@ -62,18 +63,6 @@ export interface ElasticFormState {
  * Theme mode options
  */
 export type ThemeMode = "system" | "light" | "dark";
-
-/**
- * Settings tab options
- */
-export type SettingsTab =
-  | "general"
-  | "tcp"
-  | "http"
-  | "elastic"
-  | "logging"
-  | "appearance"
-  | "features";
 
 /**
  * Context menu state

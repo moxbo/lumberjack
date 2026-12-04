@@ -19,7 +19,7 @@ import * as fs from "fs";
 import { spawn } from "node:child_process";
 import { getHeapStatistics } from "node:v8";
 import log from "electron-log/main";
-import type { LogEntry } from "../types/ipc";
+import type { LogEntry, MenuCommand } from "../types/ipc";
 import { SettingsService } from "../services/SettingsService";
 import { NetworkService } from "../services/NetworkService";
 import { PerformanceService } from "../services/PerformanceService";
@@ -634,10 +634,7 @@ function applyWindowTitles(): void {
 let MAX_PENDING_APPENDS = DEFAULT_MAX_PENDING_APPENDS;
 const entryBytes = (entry: LogEntry): number =>
   estimatePayloadBytes(entry, MAX_ENTRY_PAYLOAD_BYTES);
-const pendingMenuCmdsByWindow = new Map<
-  number,
-  Array<{ type: string; tab?: string }>
->();
+const pendingMenuCmdsByWindow = new Map<number, MenuCommand[]>();
 let lastFocusedWindowId: number | null = null;
 const pendingAppendsByWindow = new Map<number, WindowAppendQueue<LogEntry>>();
 
@@ -1002,10 +999,7 @@ function exitAfterFileLogging(code: number): void {
 }
 
 // Menu command routing (per-window)
-function sendMenuCmd(
-  cmd: { type: string; tab?: string },
-  targetWin?: BrowserWindow | null,
-): void {
+function sendMenuCmd(cmd: MenuCommand, targetWin?: BrowserWindow | null): void {
   const target =
     targetWin && !targetWin.isDestroyed()
       ? targetWin
