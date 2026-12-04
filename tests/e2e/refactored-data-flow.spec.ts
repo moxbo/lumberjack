@@ -3,13 +3,17 @@ import { readFile, writeFile, readdir } from "node:fs/promises";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ElectronApplication } from "@playwright/test";
+import type { MenuCommand } from "../../src/types/ipc";
 
-async function sendMenu(electronApp: ElectronApplication, type: string) {
-  await electronApp.evaluate(({ BrowserWindow }, command) => {
+async function sendMenu(
+  electronApp: ElectronApplication,
+  command: MenuCommand,
+) {
+  await electronApp.evaluate(({ BrowserWindow }, payload) => {
     const window = BrowserWindow.getAllWindows()[0];
     if (!window) throw new Error("Missing test window");
-    window.webContents.send("menu:cmd", { type: command });
-  }, type);
+    window.webContents.send("menu:cmd", payload);
+  }, command);
 }
 
 test("imports paged rows, filters and streams the current view in every format", async ({
@@ -48,7 +52,7 @@ test("imports paged rows, filters and streams the current view in every format",
       filePaths: [filePath],
     });
   }, inputPath);
-  await sendMenu(electronApp, "open-files");
+  await sendMenu(electronApp, { type: "open-files" });
   await expect(window.locator("#countTotal")).toHaveText("600");
   await expect(window.locator(".row .col.msg").first()).toContainText(
     "entry-0",
@@ -59,7 +63,7 @@ test("imports paged rows, filters and streams the current view in every format",
     await electronApp.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath });
     }, outputPath);
-    await sendMenu(electronApp, "export-view");
+    await sendMenu(electronApp, { type: "export-view" });
     await expect
       .poll(async () =>
         (await readdir(testUserData)).includes(`export.${format}`),
@@ -89,7 +93,7 @@ test("imports paged rows, filters and streams the current view in every format",
   await electronApp.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath });
   }, filteredPath);
-  await sendMenu(electronApp, "export-view");
+  await sendMenu(electronApp, { type: "export-view" });
   await expect
     .poll(async () => (await readdir(testUserData)).includes("filtered.ndjson"))
     .toBe(true);
@@ -117,7 +121,7 @@ test("settings hook saves and reloads the modal without touching the real profil
     app.getPath("userData"),
   );
   expect(actualProfile).toBe(testUserData);
-  await sendMenu(electronApp, "open-settings");
+  await sendMenu(electronApp, { type: "open-settings" });
   await window
     .getByRole("tab", { name: /^(Connections|Verbindungen)$/ })
     .click();
@@ -130,10 +134,7 @@ test("settings hook saves and reloads the modal without touching the real profil
   await interval.fill("7");
   await window.getByRole("button", { name: /^(Save|Speichern)$/ }).click();
   await expect(window.locator("#tcp-port")).not.toBeVisible();
-  await sendMenu(electronApp, "open-settings");
-  await window
-    .getByRole("tab", { name: /^(Connections|Verbindungen)$/ })
-    .click();
+  await sendMenu(electronApp, { type: "open-settings", tab: "tcp" });
   await expect(window.locator("#tcp-port")).toHaveValue("54321");
   await window.getByRole("button", { name: "HTTP", exact: true }).click();
   await expect(interval).toHaveValue("7");
@@ -141,4 +142,62 @@ test("settings hook saves and reloads the modal without touching the real profil
     await readFile(path.join(testUserData, "settings.json"), "utf8"),
   );
   expect(settings).toMatchObject({ tcpPort: 54321, httpPollInterval: 7 });
+});
+
+test("the native menu opens Help and toggles Follow in the target window", async ({
+  electronApp,
+  window,
+}) => {
+  const follow = window.getByRole("switch", {
+    name: /^(Follow live|Live folgen)$/,
+  });
+  const help = window.getByRole("heading", {
+    name: /^(Help & Guide|Hilfe & Anleitung)$/,
+  });
+  await expect(window.locator("#splash-screen")).toHaveCount(0);
+  await expect(follow).toBeVisible();
+  await expect(follow).not.toBeChecked();
+  await expect(help).toHaveCount(0);
+
+  // Wait for the real menu to replace the startup placeholder. Dispatch each click only once.
+  const clickNativeMenu = (accelerator: string) =>
+    expect
+      .poll(
+        () =>
+          electronApp.evaluate(({ Menu, BrowserWindow }, shortcut) => {
+            const item = Menu.getApplicationMenu()
+              ?.items.flatMap((menu) => menu.submenu?.items ?? [])
+              .find((entry) => entry.accelerator === shortcut);
+            if (!item) return false;
+            const target = BrowserWindow.getAllWindows()[0];
+            if (!target || !item.enabled)
+              throw new Error(`Cannot activate ${shortcut}`);
+            item.click(
+              { triggeredByAccelerator: true },
+              target,
+              target.webContents,
+            );
+            return true;
+          }, accelerator),
+        { message: `Activate native menu item ${accelerator}` },
+      )
+      .toBe(true);
+
+  await clickNativeMenu("F1");
+  await expect(help).toBeVisible();
+  await window.getByRole("button", { name: /^(Close|Schließen)$/ }).click();
+  await expect(help).toHaveCount(0);
+
+  for (const enabled of [true, false]) {
+    await clickNativeMenu("CmdOrCtrl+F");
+    await expect(follow).toBeChecked({ checked: enabled });
+    await expect
+      .poll(() =>
+        window.evaluate(
+          async () =>
+            (await globalThis.window.api.settingsGet()).settings?.follow,
+        ),
+      )
+      .toBe(enabled);
+  }
 });
