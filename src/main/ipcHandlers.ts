@@ -16,6 +16,7 @@ import * as fs from "fs";
 import { WatchManager } from "./FileWatcher";
 import { HttpTailManager } from "./HttpTailManager";
 import { getSharedMainApi } from "./sharedMainApi";
+import { registerSettingsIpc } from "./settingsIpc";
 import { ExportFileService } from "./ExportFileService";
 import { entryPayloadStore } from "./EntryPayloadStore";
 import { IPC_BATCH_SIZE } from "../constants/logViewer";
@@ -32,7 +33,7 @@ import type {
   ExportSessionRequest,
   ExportStreamResult,
 } from "../types/ipc";
-import { setLocale, t } from "../locales/mainI18n";
+import { t } from "../locales/mainI18n";
 import {
   DroppedFile,
   ElasticSearchOptions,
@@ -41,8 +42,6 @@ import {
   LogEntry,
   ParseResult,
   Result,
-  Settings,
-  SettingsResult,
   StreamParseChunk,
   StreamParseComplete,
   StreamParseError,
@@ -837,121 +836,12 @@ export function registerIpcHandlers(
     },
   );
 
-  // Settings handlers
-  ipcMain.handle("settings:get", (): SettingsResult => {
-    try {
-      const settings = settingsService.get();
-      return { ok: true, settings };
-    } catch (err) {
-      log.error(
-        "Error getting settings:",
-        err instanceof Error ? err.message : String(err),
-      );
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
+  registerSettingsIpc({
+    settingsService,
+    onLoggingSettingsChanged,
+    updateWindowTitles,
+    updateAppMenu: () => sharedApi.updateAppMenu?.(),
   });
-
-  ipcMain.handle("settings:getDefaultLogPath", (): string => {
-    try {
-      // Get the actual log file path from electron-log
-      return log.transports.file.getFile().path;
-    } catch {
-      // Fallback to standard logs directory
-      return path.join(app.getPath("logs"), "main.log");
-    }
-  });
-
-  // Keychain calls can finish out of order. Serialize mutations and disk saves,
-  // but never hold the queue while waiting for a file-logging reconfiguration.
-  let settingsOperation: Promise<unknown> = Promise.resolve();
-  function serializeSettings<T>(operation: () => Promise<T>): Promise<T> {
-    const pending = settingsOperation.then(operation);
-    settingsOperation = pending.catch(() => undefined);
-    return pending;
-  }
-
-  ipcMain.handle(
-    "settings:set",
-    async (_event, patch: Partial<Settings>): Promise<SettingsResult> => {
-      try {
-        if (!patch || typeof patch !== "object") {
-          return { ok: false, error: t("main.errors.invalidPatch") };
-        }
-
-        type SettingsPatch = Partial<Settings> & {
-          elasticPassPlain?: string;
-          elasticPassClear?: boolean;
-        };
-        const typedPatch = patch as SettingsPatch;
-        const passPlain = typedPatch.elasticPassPlain;
-        const passClear = !!typedPatch.elasticPassClear;
-
-        const clone: Partial<Settings> = { ...patch };
-        delete (clone as SettingsPatch).elasticPassPlain;
-        delete (clone as SettingsPatch).elasticPassClear;
-
-        const validation = settingsService.validate(clone);
-        if (!validation.success) {
-          return { ok: false, error: validation.error };
-        }
-
-        await serializeSettings(async () => {
-          if (passClear) {
-            clone.elasticPassEnc = "";
-          } else if (passPlain?.trim()) {
-            clone.elasticPassEnc = await settingsService.encryptSecret(
-              passPlain.trim(),
-            );
-          }
-          settingsService.update(clone);
-        });
-        if (
-          ["logToFile", "logFilePath", "logMaxBytes", "logMaxBackups"].some(
-            (key) => Object.hasOwn(clone, key),
-          )
-        ) {
-          await onLoggingSettingsChanged?.();
-        }
-
-        // Use async save to avoid blocking the main process
-        const saved = await serializeSettings(() => settingsService.save());
-        if (!saved) {
-          return { ok: false, error: t("main.errors.saveFailed") };
-        }
-
-        const nextLocale =
-          patch.locale === "de" || patch.locale === "en" ? patch.locale : null;
-        if (nextLocale) {
-          setLocale(nextLocale);
-        }
-
-        updateWindowTitles();
-
-        // Rebuild native labels after a locale change and the follow checkmark
-        // after a follow-mode change.
-        if (
-          (typeof patch.follow === "boolean" || nextLocale !== null) &&
-          sharedApi.updateAppMenu
-        ) {
-          sharedApi.updateAppMenu();
-        }
-
-        return { ok: true, settings: settingsService.get() };
-      } catch (err) {
-        log.error(
-          "Error setting settings:",
-          err instanceof Error ? err.message : String(err),
-        );
-        return {
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-        };
-      }
-    },
-  );
 
   // Dialog handlers
   ipcMain.handle("dialog:openFiles", async (): Promise<string[]> => {

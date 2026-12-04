@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as path from "node:path";
 import type { Settings, SettingsResult } from "../../types/ipc";
 import { SettingsService } from "../../services/SettingsService";
 import { NetworkService } from "../../services/NetworkService";
 import { registerIpcHandlers } from "../ipcHandlers";
+import { registerSettingsIpc } from "../settingsIpc";
 
 const handlers = vi.hoisted(() => ({
+  queries: new Map<string, () => unknown>(),
+  logFile: vi.fn<() => { path: string }>(),
   settings: undefined as
     | ((event: unknown, patch: Partial<Settings>) => Promise<SettingsResult>)
     | undefined,
@@ -14,7 +18,12 @@ const handlers = vi.hoisted(() => ({
 }));
 
 vi.mock("electron", () => ({
-  app: { on: vi.fn(), relaunch: handlers.restart, exit: handlers.exit },
+  app: {
+    on: vi.fn(),
+    relaunch: handlers.restart,
+    exit: handlers.exit,
+    getPath: (name: string) => (name === "logs" ? "test-logs" : undefined),
+  },
   BrowserWindow: {},
   dialog: {},
   Notification: {},
@@ -28,6 +37,11 @@ vi.mock("electron", () => ({
       ) => Promise<SettingsResult>,
     ) => {
       if (channel === "settings:set") handlers.settings = listener;
+      if (
+        channel === "settings:get" ||
+        channel === "settings:getDefaultLogPath"
+      )
+        handlers.queries.set(channel, () => listener(undefined, {}));
       if (channel === "app:relaunch")
         handlers.relaunch = () => listener(undefined, {});
     },
@@ -35,7 +49,13 @@ vi.mock("electron", () => ({
   },
 }));
 vi.mock("electron-log/main", () => ({
-  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  default: {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    transports: { file: { getFile: handlers.logFile } },
+  },
 }));
 
 function deferred<T = void>() {
@@ -68,6 +88,59 @@ function register(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  handlers.queries.clear();
+});
+
+it("registers the settings queries with unchanged success, error and default log path responses", () => {
+  const service = new SettingsService();
+  register(service, vi.fn());
+  const get = handlers.queries.get("settings:get")!;
+  const logPath = handlers.queries.get("settings:getDefaultLogPath")!;
+  expect(get()).toEqual({ ok: true, settings: service.get() });
+  vi.spyOn(service, "get").mockImplementationOnce(() => {
+    throw new Error("unavailable");
+  });
+  expect(get()).toEqual({ ok: false, error: "unavailable" });
+  handlers.logFile.mockReturnValueOnce({ path: "custom.log" });
+  expect(logPath()).toBe("custom.log");
+  handlers.logFile.mockImplementationOnce(() => {
+    throw new Error("no transport");
+  });
+  expect(logPath()).toBe(path.join("test-logs", "main.log"));
+});
+
+it("refreshes native UI only after a successful settings save", async () => {
+  const settingsService = new SettingsService();
+  const save = vi
+    .spyOn(settingsService, "save")
+    .mockResolvedValueOnce(false)
+    .mockResolvedValue(true);
+  const updateWindowTitles = vi.fn(),
+    updateAppMenu = vi.fn();
+  registerSettingsIpc({ settingsService, updateWindowTitles, updateAppMenu });
+  const set = handlers.settings!;
+  expect(await set(undefined, { tcpPort: 0 })).toEqual({
+    ok: false,
+    error: "tcpPort must be between 1 and 65535",
+  });
+  expect(save).not.toHaveBeenCalled();
+  expect(await set(undefined, { follow: false })).toMatchObject({
+    ok: false,
+    error: expect.any(String),
+  });
+  expect(updateWindowTitles).not.toHaveBeenCalled();
+  expect(updateAppMenu).not.toHaveBeenCalled();
+  expect(await set(undefined, { tcpPort: 4446 })).toMatchObject({
+    ok: true,
+    settings: { tcpPort: 4446 },
+  });
+  expect(updateWindowTitles).toHaveBeenCalledOnce();
+  expect(updateAppMenu).not.toHaveBeenCalled();
+  expect(await set(undefined, { follow: true })).toMatchObject({
+    ok: true,
+    settings: { follow: true },
+  });
+  expect(updateAppMenu).toHaveBeenCalledOnce();
 });
 
 describe("settings IPC concurrency", () => {
