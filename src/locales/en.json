@@ -335,7 +335,7 @@
       "tcpWindowControlHint": "Allow TCP clients to control this window",
       "http": "Configure HTTP polling for log queries.",
       "httpUrlHint": "URL of the HTTP endpoint for log data",
-      "httpIntervalHint": "Query interval in milliseconds",
+      "httpIntervalHint": "Time between requests in seconds (minimum: 1 second)",
       "elastic": "Connection settings for Elasticsearch queries.",
       "elasticUrlHint": "URL of the Elasticsearch cluster",
       "elasticSizeHint": "Number of results per query (max. 500,000)",

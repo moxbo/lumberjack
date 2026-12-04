@@ -50,6 +50,10 @@ import type {
   FilterStats,
 } from "../types/renderer";
 import type { StreamParseChunk, StreamParsePathsResult } from "../types/ipc";
+import {
+  DEFAULT_SETTINGS,
+  isValidPollIntervalSec,
+} from "../constants/settings";
 import { MDCListener } from "../store/mdcListener";
 import { clearHighlightCache } from "./LogRow";
 import { clearTimestampCache, fmtTimestamp } from "../utils/format";
@@ -412,8 +416,8 @@ export default function App(): JSX.Element {
     setCanTcpControlWindow,
     httpUrl,
     setHttpUrl,
-    httpInterval,
-    setHttpInterval,
+    httpIntervalSec,
+    setHttpIntervalSec,
     httpTailEmitInitial,
     setHttpTailEmitInitial,
     httpTailAllowInsecureSSL,
@@ -518,16 +522,16 @@ export default function App(): JSX.Element {
   );
   const [httpTailAuthHeader, setHttpTailAuthHeader] = useState<string>("");
   // NEU: hält das tatsächlich beim Start verwendete Poll-Intervall (für stabilen Countdown)
-  const [currentPollInterval, setCurrentPollInterval] = useState<number | null>(
-    null,
-  );
+  const [currentPollIntervalMs, setCurrentPollIntervalMs] = useState<
+    number | null
+  >(null);
 
   const [showHttpLoadDlg, setShowHttpLoadDlg] = useState<boolean>(false);
   const [httpLoadUrl, setHttpLoadUrl] = useState<string>("");
   const [showHttpPollDlg, setShowHttpPollDlg] = useState<boolean>(false);
   const [httpPollForm, setHttpPollForm] = useState<HttpPollFormState>({
     url: "",
-    interval: 5000,
+    intervalSec: DEFAULT_SETTINGS.httpPollInterval,
   });
 
   const openHttpLoadDialog = useStableCallback(async () => {
@@ -547,7 +551,7 @@ export default function App(): JSX.Element {
   });
   const openHttpPollDialog = useStableCallback(async () => {
     let url = httpUrl;
-    let interval = httpInterval;
+    let intervalSec = httpIntervalSec;
     try {
       // Load fresh settings to ensure we have current values
       const r = await getSettings();
@@ -556,10 +560,9 @@ export default function App(): JSX.Element {
           url = r.httpUrl;
           setHttpUrl(url);
         }
-        const int = r.httpPollInterval ?? httpInterval;
-        if (int != null) {
-          interval = Number(int) || 5;
-          setHttpInterval(interval);
+        if (isValidPollIntervalSec(r.httpPollInterval)) {
+          intervalSec = r.httpPollInterval;
+          setHttpIntervalSec(intervalSec);
         }
       }
     } catch (e) {
@@ -567,7 +570,7 @@ export default function App(): JSX.Element {
     }
     setHttpPollForm({
       url: String(url || ""),
-      interval: Number(interval || 5),
+      intervalSec,
     });
     setShowHttpPollDlg(true);
   });
@@ -581,8 +584,8 @@ export default function App(): JSX.Element {
       const r = await getSettings();
       if (r) {
         if (typeof r.httpUrl === "string") setHttpUrl(r.httpUrl);
-        const int = r.httpPollInterval ?? httpInterval;
-        if (int != null) setHttpInterval(Number(int) || 5);
+        if (isValidPollIntervalSec(r.httpPollInterval))
+          setHttpIntervalSec(r.httpPollInterval);
         setHttpTailEmitInitial(!!r.httpTailEmitInitial);
         setHttpTailAllowInsecureSSL(!!r.httpTailAllowInsecureSSL);
       }
@@ -861,7 +864,7 @@ export default function App(): JSX.Element {
   // HTTP polling helper state – countdown extracted into useHttpPollCountdown.
   const { nextPollIn, setNextPollDueAt } = useHttpPollCountdown({
     httpPollId,
-    currentPollInterval,
+    currentPollIntervalMs,
   });
 
   const liveControlTail = useRef(Promise.resolve());
@@ -874,7 +877,7 @@ export default function App(): JSX.Element {
           throw new Error(result.error || tRef.current("status.errorUnknown"));
         if (liveLimitReached) {
           setHttpPollId(null);
-          setCurrentPollInterval(null);
+          setCurrentPollIntervalMs(null);
           setNextPollDueAt(null);
           setHttpStatus(tRef.current("status.httpPollStopped"));
         }
@@ -2279,7 +2282,7 @@ export default function App(): JSX.Element {
       setHttpStatus(t("status.httpPollStopped"));
       setHttpPollId(null);
       setNextPollDueAt(null);
-      setCurrentPollInterval(null);
+      setCurrentPollIntervalMs(null);
     }
   }
 
@@ -2544,25 +2547,25 @@ export default function App(): JSX.Element {
   };
 
   // Handler for starting HTTP polling. Extracted from inline JSX.
-  const handleHttpPollStart = async (url: string, sec: number) => {
+  const handleHttpPollStart = async (url: string, intervalSec: number) => {
     try {
       setHttpUrl(url);
-      setHttpInterval(sec);
+      setHttpIntervalSec(intervalSec);
       await patchSettings({
         httpUrl: url,
-        httpPollInterval: sec,
+        httpPollInterval: intervalSec,
       });
       const r = await typedHttpStartPoll({
         url,
-        intervalSec: sec,
+        intervalSec,
       });
       if (r.ok) {
         if (r.id === lastFailedPollId.current) return;
         setHttpPollId(r.id!);
         setHttpStatus(t("status.httpPolling", { id: String(r.id) }));
-        // Convert to ms for internal timer tracking
-        setNextPollDueAt(Date.now() + sec * 1000);
-        setCurrentPollInterval(sec * 1000);
+        const intervalMs = intervalSec * 1000;
+        setNextPollDueAt(Date.now() + intervalMs);
+        setCurrentPollIntervalMs(intervalMs);
       } else {
         // Check if this is a feature-disabled error
         if (!handleFeatureError(r.error)) {
@@ -2594,9 +2597,9 @@ export default function App(): JSX.Element {
       // Zuletzt verwendete Werte merken, damit der Dialog nach einem
       // Neustart wieder vorbelegt werden kann (Auth-Header wird im
       // Hauptprozess verschlüsselt abgelegt).
-      const intervalSec = Math.max(1, Math.round(args.intervalSec));
+      const { intervalSec } = args;
       setHttpUrl(args.url);
-      setHttpInterval(intervalSec);
+      setHttpIntervalSec(intervalSec);
       setHttpTailEmitInitial(args.emitInitial);
       setHttpTailAllowInsecureSSL(args.allowInsecureSSL);
       setHttpTailAuthHeader(args.authHeader);
@@ -2706,7 +2709,7 @@ export default function App(): JSX.Element {
         <HttpPollDialog
           open={showHttpPollDlg}
           initialUrl={httpPollForm.url}
-          initialInterval={httpPollForm.interval}
+          initialIntervalSec={httpPollForm.intervalSec}
           isPollActive={httpPollId != null}
           onClose={() => setShowHttpPollDlg(false)}
           onStart={handleHttpPollStart}
@@ -2718,7 +2721,7 @@ export default function App(): JSX.Element {
         <HttpTailDialog
           open={showHttpTailDialog}
           initialUrl={httpUrl}
-          initialIntervalSec={Math.max(1, Math.round(httpInterval || 2))}
+          initialIntervalSec={httpIntervalSec}
           initialEmitInitial={httpTailEmitInitial}
           initialAllowInsecureSSL={httpTailAllowInsecureSSL}
           initialAuthHeader={httpTailAuthHeader}

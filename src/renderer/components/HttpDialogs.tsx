@@ -4,6 +4,7 @@
 import { useState, useEffect } from "preact/hooks";
 import { useI18n } from "../../utils/i18n";
 import { nativeAlert } from "../../utils/nativeDialog";
+import { DEFAULT_SETTINGS } from "../../constants/settings";
 import {
   httpGetAllowInsecureSSL,
   httpSetAllowInsecureSSL,
@@ -88,7 +89,7 @@ export function HttpLoadDialog({
 interface HttpPollDialogProps {
   open: boolean;
   initialUrl: string;
-  initialInterval: number;
+  initialIntervalSec: number;
   isPollActive: boolean;
   onClose: () => void;
   onStart: (url: string, intervalSec: number) => Promise<void>;
@@ -97,7 +98,7 @@ interface HttpPollDialogProps {
 export function HttpPollDialog({
   open,
   initialUrl,
-  initialInterval,
+  initialIntervalSec,
   isPollActive,
   onClose,
   onStart,
@@ -105,21 +106,24 @@ export function HttpPollDialog({
   const { t } = useI18n();
   const [form, setForm] = useState({
     url: initialUrl,
-    interval: initialInterval,
+    intervalSec: initialIntervalSec,
   });
 
   useEffect(() => {
     if (open) {
       setForm({
         url: initialUrl,
-        interval: initialInterval,
+        intervalSec: initialIntervalSec,
       });
     }
-  }, [open, initialUrl, initialInterval]);
+  }, [open, initialUrl, initialIntervalSec]);
 
   const handleStart = async () => {
     const url = String(form.url || "").trim();
-    const sec = Math.max(1, Number(form.interval || 5));
+    const intervalSec = Math.max(
+      1,
+      form.intervalSec || DEFAULT_SETTINGS.httpPollInterval,
+    );
 
     if (!url) {
       nativeAlert(t("dialogs.httpPoll.invalidUrl"));
@@ -128,7 +132,7 @@ export function HttpPollDialog({
     if (isPollActive) return;
 
     onClose();
-    await onStart(url, sec);
+    await onStart(url, intervalSec);
   };
 
   if (!open) return null;
@@ -152,12 +156,12 @@ export function HttpPollDialog({
           <input
             type="number"
             min="1"
-            step="1"
-            value={form.interval}
+            step="any"
+            value={form.intervalSec}
             onInput={(e) =>
               setForm({
                 ...form,
-                interval: Math.max(0, Number(e.currentTarget.value || 0)),
+                intervalSec: Math.max(0, Number(e.currentTarget.value || 0)),
               })
             }
           />
@@ -274,7 +278,7 @@ export function HttpTailDialog({
           <input
             type="number"
             min="1"
-            step="1"
+            step="any"
             value={intervalSec}
             onInput={(e) =>
               setIntervalSec(Math.max(1, Number(e.currentTarget.value || 1)))

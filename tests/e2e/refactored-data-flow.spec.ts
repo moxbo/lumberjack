@@ -111,7 +111,13 @@ test("settings hook saves and reloads the modal without touching the real profil
   await window
     .getByRole("tab", { name: /^(Connections|Verbindungen)$/ })
     .click();
+  await expect(window.locator("#tcp-port")).toHaveValue("4445");
   await window.locator("#tcp-port").fill("54321");
+  await window.getByRole("button", { name: "HTTP", exact: true }).click();
+  const interval = window.locator("#http-interval");
+  await expect(interval).toHaveValue("5");
+  await expect(interval).toHaveAttribute("min", "1");
+  await interval.fill("7");
   await window.getByRole("button", { name: /^(Save|Speichern)$/ }).click();
   await expect(window.locator("#tcp-port")).not.toBeVisible();
   await sendMenu(electronApp, "open-settings");
@@ -119,8 +125,10 @@ test("settings hook saves and reloads the modal without touching the real profil
     .getByRole("tab", { name: /^(Connections|Verbindungen)$/ })
     .click();
   await expect(window.locator("#tcp-port")).toHaveValue("54321");
-  const settings: { tcpPort: number } = JSON.parse(
+  await window.getByRole("button", { name: "HTTP", exact: true }).click();
+  await expect(interval).toHaveValue("7");
+  const settings: { tcpPort: number; httpPollInterval: number } = JSON.parse(
     await readFile(path.join(testUserData, "settings.json"), "utf8"),
   );
-  expect(settings.tcpPort).toBe(54321);
+  expect(settings).toMatchObject({ tcpPort: 54321, httpPollInterval: 7 });
 });

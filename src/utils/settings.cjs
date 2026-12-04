@@ -38,15 +38,61 @@ function isValidLiveEntryLimit(value) {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
+// src/constants/settings.ts
+var DEFAULT_SETTINGS = {
+  windowBounds: { width: 1200, height: 800 },
+  isMaximized: false,
+  tcpPort: 4445,
+  httpUrl: "",
+  httpPollInterval: 5,
+  // seconds
+  httpTailEmitInitial: false,
+  httpTailAllowInsecureSSL: false,
+  httpAuthHeaderEnc: "",
+  logToFile: false,
+  logFilePath: "",
+  logMaxBytes: 10 * 1024 * 1024,
+  logMaxBackups: 3,
+  elasticUrl: "",
+  elasticUser: "",
+  elasticPassEnc: "",
+  elasticSize: 1e4,
+  elasticMaxParallel: 1,
+  themeMode: "system",
+  locale: "en",
+  histLogger: [],
+  histAppName: [],
+  histEnvironment: [],
+  histIndex: [],
+  lastEnvironmentCase: "original",
+  lastTimestampField: "",
+  allowPrerelease: false,
+  heapSizeMB: 4096,
+  liveEntryLimit: DEFAULT_LIVE_ENTRY_LIMIT,
+  filterDiagnosticsEnabled: false
+};
+function isValidTcpPort(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65535;
+}
+function isValidPollIntervalSec(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 1;
+}
+function migrateLegacyPollInterval(input) {
+  if (!("httpInterval" in input)) return input;
+  const { httpInterval: legacyMs, ...settings } = input;
+  if (settings.httpPollInterval == null && typeof legacyMs === "number" && Number.isInteger(legacyMs) && legacyMs >= 500 && legacyMs <= 3e5) {
+    return { ...settings, httpPollInterval: Math.max(1, legacyMs / 1e3) };
+  }
+  return settings;
+}
+
 // src/utils/settings.ts
-var MIN_USER_PORT = 1024;
-var MAX_PORT = 65535;
 var MAX_LOG_SIZE_BYTES = 1024 * 1024 * 1024;
 var SETTINGS_SCHEMA = {
   // Window settings
   windowBounds: {
     type: "object",
-    default: { width: 1200, height: 800 },
+    default: { ...DEFAULT_SETTINGS.windowBounds },
     validate: (val) => {
       if (typeof val !== "object" || val === null) return false;
       const { width, height } = val;
@@ -56,18 +102,18 @@ var SETTINGS_SCHEMA = {
   // Network settings
   tcpPort: {
     type: "number",
-    default: 5e3,
-    validate: (val) => Number.isInteger(val) && val >= MIN_USER_PORT && val <= MAX_PORT
+    default: DEFAULT_SETTINGS.tcpPort,
+    validate: isValidTcpPort
   },
   httpUrl: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.httpUrl,
     validate: (val) => val.length <= 2048
   },
-  httpInterval: {
+  httpPollInterval: {
     type: "number",
-    default: 5e3,
-    validate: (val) => Number.isInteger(val) && val >= 500 && val <= 3e5
+    default: DEFAULT_SETTINGS.httpPollInterval,
+    validate: isValidPollIntervalSec
   },
   // UI settings
   detailHeight: {
@@ -103,7 +149,7 @@ var SETTINGS_SCHEMA = {
   // NEW: theme mode (persisted user choice)
   themeMode: {
     type: "string",
-    default: "system",
+    default: DEFAULT_SETTINGS.themeMode,
     validate: (val) => ["system", "light", "dark"].includes(val)
   },
   // NEW: follow flags (persisted UI behaviour)
@@ -142,54 +188,57 @@ var SETTINGS_SCHEMA = {
   // Logging settings
   logToFile: {
     type: "boolean",
-    default: false,
+    default: DEFAULT_SETTINGS.logToFile,
     // accept both true and false as valid booleans
     validate: (val) => typeof val === "boolean"
   },
   logFilePath: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.logFilePath,
     validate: (val) => val.length <= 4096
   },
   logMaxBytes: {
     type: "number",
-    default: 5 * 1024 * 1024,
+    default: DEFAULT_SETTINGS.logMaxBytes,
     validate: (val) => Number.isInteger(val) && val >= 1024 && val <= MAX_LOG_SIZE_BYTES
   },
   logMaxBackups: {
     type: "number",
-    default: 3,
+    default: DEFAULT_SETTINGS.logMaxBackups,
     validate: (val) => Number.isInteger(val) && val >= 0 && val <= 99
   },
   liveEntryLimit: {
     type: "number",
-    default: DEFAULT_LIVE_ENTRY_LIMIT,
+    default: DEFAULT_SETTINGS.liveEntryLimit,
     validate: isValidLiveEntryLimit
   },
-  filterDiagnosticsEnabled: { type: "boolean", default: false },
+  filterDiagnosticsEnabled: {
+    type: "boolean",
+    default: DEFAULT_SETTINGS.filterDiagnosticsEnabled
+  },
   // Elasticsearch settings
   elasticUrl: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.elasticUrl,
     validate: (val) => val.length <= 2048
   },
   elasticSize: {
     type: "number",
-    default: 1e4,
+    default: DEFAULT_SETTINGS.elasticSize,
     validate: (val) => Number.isInteger(val) && val >= 1 && val <= 5e5
   },
   elasticUser: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.elasticUser,
     validate: (val) => val.length <= 256
   },
   elasticPassEnc: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.elasticPassEnc,
     validate: (val) => val.length <= 8192
   }
 };
-var SETTINGS_VERSION = 1;
+var SETTINGS_VERSION = 2;
 function validateSetting(key, value) {
   const schema = SETTINGS_SCHEMA[key];
   if (!schema) {
@@ -218,8 +267,9 @@ function validateSetting(key, value) {
 function validateSettings(settings) {
   const validated = {};
   const errors = [];
+  const current = migrateLegacyPollInterval(settings);
   for (const key of Object.keys(SETTINGS_SCHEMA)) {
-    const result = validateSetting(key, settings?.[key]);
+    const result = validateSetting(key, current[key]);
     validated[key] = result.value;
     if (!result.valid && result.error) {
       errors.push(result.error);
@@ -228,12 +278,14 @@ function validateSettings(settings) {
   return { settings: validated, errors };
 }
 function mergeSettings(partialSettings, defaults = null) {
-  const base = defaults || getDefaultSettings();
+  const base = defaults ? migrateLegacyPollInterval(defaults) : getDefaultSettings();
   const result = { ...base };
   if (!partialSettings || typeof partialSettings !== "object") {
     return result;
   }
-  for (const [key, value] of Object.entries(partialSettings)) {
+  for (const [key, value] of Object.entries(
+    migrateLegacyPollInterval(partialSettings)
+  )) {
     if (key in SETTINGS_SCHEMA) {
       if (value === void 0 || value === null) continue;
       const validation = validateSetting(key, value);
@@ -251,7 +303,9 @@ function getDefaultSettings() {
   return defaults;
 }
 function migrateSettings(settings, fromVersion) {
-  const migrated = { ...settings };
+  const migrated = {
+    ...migrateLegacyPollInterval(settings)
+  };
   if (fromVersion < 1) {
     const defaults = getDefaultSettings();
     for (const key of Object.keys(defaults)) {

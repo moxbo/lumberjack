@@ -9,64 +9,29 @@ import * as path from "path";
 import * as crypto from "crypto";
 import { app, safeStorage } from "electron";
 import log from "electron-log/main";
+import { isValidLiveEntryLimit } from "../utils/liveIngestionLimit";
 import {
-  DEFAULT_LIVE_ENTRY_LIMIT,
-  isValidLiveEntryLimit,
-} from "../utils/liveIngestionLimit";
+  DEFAULT_SETTINGS,
+  isValidPollIntervalSec,
+  isValidTcpPort,
+  migrateLegacyPollInterval,
+} from "../constants/settings";
 
-/**
- * Default settings values
- */
-const DEFAULT_SETTINGS: Settings = {
-  windowBounds: {
-    width: 1200,
-    height: 800,
-  },
-  isMaximized: false,
-  tcpPort: 4445,
-  logToFile: false,
-  logFilePath: "",
-  logMaxBytes: 10 * 1024 * 1024, // 10 MB
-  logMaxBackups: 3,
-  elasticUrl: "",
-  elasticUser: "",
-  elasticPassEnc: "",
-  elasticSize: 10000,
-  themeMode: "system",
-  // NEW: default UI language
-  locale: "en",
-  histLogger: [],
-  // NEW histories for ElasticSearch dialog
-  histAppName: [],
-  histEnvironment: [],
-  // NEW: Index history
-  histIndex: [],
-  // NEW: last environment-case used in Elastic dialog
-  lastEnvironmentCase: "original",
-  // NEW: last used timestamp field for the ES time-range filter (empty => @timestamp)
-  lastTimestampField: "",
-  httpUrl: "",
-  httpPollInterval: 5, // Interval in seconds
-  httpTailEmitInitial: false,
-  httpTailAllowInsecureSSL: false,
-  httpAuthHeaderEnc: "",
-  elasticMaxParallel: 1,
-  // Auto-Update
-  allowPrerelease: false,
-  // Performance / Memory - heap size in MB (requires restart)
-  heapSizeMB: 4096,
-  liveEntryLimit: DEFAULT_LIVE_ENTRY_LIMIT,
-  filterDiagnosticsEnabled: false,
-};
-
-function settingsWithDefaults(settings: Partial<Settings>): Settings {
+function settingsWithDefaults(stored: Partial<Settings>): Settings {
+  const settings = migrateLegacyPollInterval(stored);
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
+    tcpPort: isValidTcpPort(settings.tcpPort)
+      ? settings.tcpPort
+      : DEFAULT_SETTINGS.tcpPort,
+    httpPollInterval: isValidPollIntervalSec(settings.httpPollInterval)
+      ? settings.httpPollInterval
+      : DEFAULT_SETTINGS.httpPollInterval,
     filterDiagnosticsEnabled: settings.filterDiagnosticsEnabled === true,
     liveEntryLimit: isValidLiveEntryLimit(settings.liveEntryLimit)
       ? settings.liveEntryLimit
-      : DEFAULT_LIVE_ENTRY_LIMIT,
+      : DEFAULT_SETTINGS.liveEntryLimit,
   };
 }
 
@@ -580,11 +545,17 @@ export class SettingsService {
       return { success: false, error: "logMaxBackups must be >= 0" };
     }
 
-    if (
-      settings.tcpPort !== undefined &&
-      (settings.tcpPort < 1 || settings.tcpPort > 65535)
-    ) {
+    if (settings.tcpPort !== undefined && !isValidTcpPort(settings.tcpPort)) {
       return { success: false, error: "tcpPort must be between 1 and 65535" };
+    }
+    if (
+      settings.httpPollInterval !== undefined &&
+      !isValidPollIntervalSec(settings.httpPollInterval)
+    ) {
+      return {
+        success: false,
+        error: "httpPollInterval must be at least one second",
+      };
     }
 
     if (settings.elasticMaxParallel !== undefined) {
@@ -685,6 +656,6 @@ export class SettingsService {
    * Get default settings
    */
   static getDefaults(): Settings {
-    return { ...DEFAULT_SETTINGS };
+    return structuredClone(DEFAULT_SETTINGS);
   }
 }

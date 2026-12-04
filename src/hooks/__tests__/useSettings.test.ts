@@ -196,7 +196,7 @@ describe("useSettings integration", () => {
       settingsLoaded: true,
       tcpPort: 6123,
       liveEntryLimit: 123456,
-      httpInterval: 7,
+      httpIntervalSec: 7,
       httpTailEmitInitial: true,
       httpTailAllowInsecureSSL: true,
       themeMode: "dark",
@@ -225,7 +225,7 @@ describe("useSettings integration", () => {
   it("keeps captured menu callbacks fresh and restores committed theme on cancel", async () => {
     const initial = await mount();
     initial.setHttpUrl("https://current.test");
-    initial.setHttpInterval(17);
+    initial.setHttpIntervalSec(17);
     initial.setThemeMode("dark");
     render();
     vi.mocked(getSettings).mockRejectedValue(new Error("offline"));
@@ -233,7 +233,7 @@ describe("useSettings integration", () => {
     const opened = render();
     expect(opened.form).toMatchObject({
       httpUrl: "https://current.test",
-      httpInterval: 17,
+      httpIntervalSec: 17,
       themeMode: "dark",
     });
     expect(opened.settingsTab).toBe("features");
@@ -355,7 +355,7 @@ describe("useSettings integration", () => {
     });
     await captured.saveSettingsModal();
     hook = render();
-    expect(hook).toMatchObject({ tcpPort: 5000, showSettings: true });
+    expect(hook).toMatchObject({ tcpPort: 4445, showSettings: true });
     expect(showAlert).toHaveBeenCalledWith("errors.saveFailed");
     expect(autoUpdaterSetAllowPrerelease).not.toHaveBeenCalled();
   });

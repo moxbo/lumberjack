@@ -212,7 +212,7 @@ poll are transferred — efficient even for large rolling log files.
 **Configure** in Lumberjack: *File → Tail HTTP URL…*
 
 - **URL**: e.g. `http://localhost:8080/actuator/logfile`
-- **Interval**: poll interval in ms (default: 2000)
+- **Interval**: seconds between requests (default: **5 seconds**, minimum: 1 second). Polling and tailing share the interval under *Settings → Connections → HTTP*.
 - **Headers**: optional auth headers (e.g. `Authorization: Bearer …`)
 - **Allow insecure SSL**: skip certificate validation (self-signed dev servers)
 

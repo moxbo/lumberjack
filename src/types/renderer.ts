@@ -89,7 +89,7 @@ export interface ContextMenuState {
  */
 export interface HttpPollFormState {
   url: string;
-  interval: number;
+  intervalSec: number;
 }
 
 /**
@@ -117,7 +117,7 @@ export interface DividerResizeState {
 export interface SettingsFormState {
   tcpPort: number;
   httpUrl: string;
-  httpInterval: number;
+  httpIntervalSec: number;
   logToFile: boolean;
   logFilePath: string;
   logMaxMB: number;

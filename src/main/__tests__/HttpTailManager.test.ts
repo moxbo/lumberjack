@@ -543,9 +543,9 @@ describe("HttpTailManager", () => {
   it("list() and stop() track active tails", () => {
     server.body = "";
     const mgr = new HttpTailManager();
-    const t = mgr.start(url, { onLines: () => {} }, { intervalMs: 5000 });
+    const t = mgr.start(url, { onLines: () => {} });
     expect(mgr.list()).toHaveLength(1);
-    expect(mgr.list()[0]?.url).toBe(url);
+    expect(mgr.list()[0]).toMatchObject({ url, intervalMs: 5000 });
     expect(mgr.stop(t.id)).toBe(true);
     expect(mgr.list()).toHaveLength(0);
     expect(mgr.stop(t.id)).toBe(false);

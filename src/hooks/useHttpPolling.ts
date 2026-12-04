@@ -10,6 +10,10 @@ import {
 } from "preact/hooks";
 import logger from "../utils/logger";
 import {
+  DEFAULT_SETTINGS,
+  isValidPollIntervalSec,
+} from "../constants/settings";
+import {
   getSettings,
   patchSettingsQuiet,
   httpLoadOnce as typedHttpLoadOnce,
@@ -39,18 +43,18 @@ export function useHttpPollErrors(
 
 interface UseHttpPollingOptions {
   httpUrl: string;
-  httpInterval: number;
+  httpIntervalSec: number;
   setHttpUrl: (url: string) => void;
-  setHttpInterval: (interval: number) => void;
+  setHttpIntervalSec: (intervalSec: number) => void;
   setHttpStatus: (status: string) => void;
   appendEntries: (entries: any[]) => Promise<number>;
 }
 
 export function useHttpPolling({
   httpUrl,
-  httpInterval,
+  httpIntervalSec,
   setHttpUrl,
-  setHttpInterval,
+  setHttpIntervalSec,
   setHttpStatus,
   appendEntries,
 }: UseHttpPollingOptions) {
@@ -66,7 +70,10 @@ export function useHttpPolling({
   const [showHttpLoadDlg, setShowHttpLoadDlg] = useState<boolean>(false);
   const [httpLoadUrl, setHttpLoadUrl] = useState<string>("");
   const [showHttpPollDlg, setShowHttpPollDlg] = useState<boolean>(false);
-  const [httpPollForm, setHttpPollForm] = useState({ url: "", interval: 5 });
+  const [httpPollForm, setHttpPollForm] = useState({
+    url: "",
+    intervalSec: DEFAULT_SETTINGS.httpPollInterval,
+  });
 
   // Ref for stable access
   const httpPollIdRef = useRef<number | null>(httpPollId);
@@ -126,7 +133,7 @@ export function useHttpPolling({
   // Open HTTP Poll Dialog
   const openHttpPollDialog = useCallback(async () => {
     let url = httpUrl;
-    let interval = httpInterval;
+    let intervalSec = httpIntervalSec;
     try {
       const r = await getSettings();
       if (r) {
@@ -134,10 +141,9 @@ export function useHttpPolling({
           url = r.httpUrl;
           setHttpUrl(url);
         }
-        const int = r.httpPollInterval;
-        if (int != null) {
-          interval = Number(int) || 5;
-          setHttpInterval(interval);
+        if (isValidPollIntervalSec(r.httpPollInterval)) {
+          intervalSec = r.httpPollInterval;
+          setHttpIntervalSec(intervalSec);
         }
       }
     } catch (e) {
@@ -145,10 +151,10 @@ export function useHttpPolling({
     }
     setHttpPollForm({
       url: String(url || ""),
-      interval: Number(interval || 5),
+      intervalSec,
     });
     setShowHttpPollDlg(true);
-  }, [httpUrl, httpInterval, setHttpUrl, setHttpInterval]);
+  }, [httpUrl, httpIntervalSec, setHttpUrl, setHttpIntervalSec]);
 
   // Load HTTP once
   const httpLoadOnce = useCallback(
@@ -182,7 +188,7 @@ export function useHttpPolling({
 
       try {
         setHttpUrl(trimmedUrl);
-        setHttpInterval(sec);
+        setHttpIntervalSec(sec);
         patchSettingsQuiet({
           httpUrl: trimmedUrl,
           httpPollInterval: sec,
@@ -196,9 +202,9 @@ export function useHttpPolling({
           if (r.id === lastFailedPollId.current) return;
           setHttpPollId(r.id!);
           setHttpStatus(`Polling #${r.id}`);
-          // Convert to ms for internal timer tracking
-          setNextPollDueAt(Date.now() + sec * 1000);
-          setCurrentPollInterval(sec * 1000);
+          const intervalMs = sec * 1000;
+          setNextPollDueAt(Date.now() + intervalMs);
+          setCurrentPollInterval(intervalMs);
         } else {
           setHttpStatus("Fehler: " + (r.error || "unbekannt"));
         }
@@ -206,7 +212,7 @@ export function useHttpPolling({
         setHttpStatus("Fehler: " + ((e as any)?.message || String(e)));
       }
     },
-    [httpPollId, setHttpUrl, setHttpInterval, setHttpStatus],
+    [httpPollId, setHttpUrl, setHttpIntervalSec, setHttpStatus],
   );
 
   // Stop HTTP Poll

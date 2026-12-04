@@ -4,6 +4,10 @@ import * as path from "path";
 import { randomUUID } from "crypto";
 import { app } from "electron";
 import { SettingsService } from "../SettingsService";
+import {
+  normalizeSettingsForm,
+  settingsFormPatch,
+} from "../../utils/settingsForm";
 import { DEFAULT_LIVE_ENTRY_LIMIT } from "../../utils/liveIngestionLimit";
 
 const keychain = vi.hoisted(() => ({
@@ -39,6 +43,48 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   await fs.promises.rm(directory, { recursive: true, force: true });
+});
+
+describe("connection settings round trip", () => {
+  it("rejects invalid IPC values while preserving valid custom seconds", () => {
+    const service = new SettingsService();
+    expect(service.validate({ tcpPort: 4.5 }).success).toBe(false);
+    expect(service.validate({ httpPollInterval: NaN }).success).toBe(false);
+    expect(service.validate({ httpPollInterval: 0.1 }).success).toBe(false);
+    expect(
+      service.validate({ tcpPort: 443, httpPollInterval: 7.5 }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    [undefined, 4445, 5],
+    [{ tcpPort: 8443 }, 8443, 5],
+    [{ httpPollInterval: 13 }, 4445, 13],
+    [{ tcpPort: 443, httpPollInterval: 5000, httpInterval: 7000 }, 443, 5000],
+    [{ httpInterval: 7500 }, 4445, 7.5],
+  ] as const)(
+    "loads, displays and saves %j without changing units",
+    async (stored, tcpPort, intervalSec) => {
+      if (stored)
+        await fs.promises.writeFile(settingsPath, JSON.stringify(stored));
+      const service = new SettingsService();
+      await service.load();
+      const expected = { tcpPort, httpPollInterval: intervalSec };
+      expect(service.get()).toMatchObject(expected);
+      const form = normalizeSettingsForm(service.get());
+      expect(form).toMatchObject({ tcpPort, httpIntervalSec: intervalSec });
+      const patch = settingsFormPatch(form);
+      expect(patch).toMatchObject(expected);
+      service.update(patch!);
+      expect(await service.save()).toBe(true);
+      const disk = JSON.parse(await fs.promises.readFile(settingsPath, "utf8"));
+      expect(disk).toMatchObject(expected);
+      expect(disk).not.toHaveProperty("httpInterval");
+      const reopened = new SettingsService();
+      reopened.loadSync();
+      expect(reopened.get()).toMatchObject(expected);
+    },
+  );
 });
 
 describe("stored secrets", () => {

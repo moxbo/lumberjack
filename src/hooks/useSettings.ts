@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Settings } from "../types/ipc";
+import { DEFAULT_SETTINGS } from "../constants/settings";
 import type { SettingsTab, ThemeMode } from "../types/renderer";
 import { useStableCallback } from "./useStableCallback";
 import {
@@ -39,7 +40,9 @@ export function useSettings({ t, showAlert, onLoaded }: UseSettingsOptions) {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [form, setForm] = useState(() => normalizeSettingsForm({}));
-  const [originalHeapSizeMB, setOriginalHeapSizeMB] = useState(4096);
+  const [originalHeapSizeMB, setOriginalHeapSizeMB] = useState(
+    DEFAULT_SETTINGS.heapSizeMB,
+  );
   const [canTcpControlWindow, setCanTcpControlWindow] = useState(true);
   const current = normalizeSettingsForm(settings);
   const themeMode = current.themeMode as ThemeMode;
@@ -204,8 +207,8 @@ export function useSettings({ t, showAlert, onLoaded }: UseSettingsOptions) {
   const setHttpUrl = useStableCallback((httpUrl: string) =>
     setSettings((previous) => ({ ...previous, httpUrl })),
   );
-  const setHttpInterval = useStableCallback((httpPollInterval: number) =>
-    setSettings((previous) => ({ ...previous, httpPollInterval })),
+  const setHttpIntervalSec = useStableCallback((intervalSec: number) =>
+    setSettings((previous) => ({ ...previous, httpPollInterval: intervalSec })),
   );
   const setFollow = useStableCallback(
     (value: boolean | ((previous: boolean) => boolean)) =>
@@ -257,8 +260,8 @@ export function useSettings({ t, showAlert, onLoaded }: UseSettingsOptions) {
     setCanTcpControlWindow,
     httpUrl: current.httpUrl,
     setHttpUrl,
-    httpInterval: current.httpInterval,
-    setHttpInterval,
+    httpIntervalSec: current.httpIntervalSec,
+    setHttpIntervalSec,
     httpTailEmitInitial: settings.httpTailEmitInitial ?? false,
     setHttpTailEmitInitial,
     httpTailAllowInsecureSSL: settings.httpTailAllowInsecureSSL ?? false,

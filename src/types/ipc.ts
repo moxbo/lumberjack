@@ -112,6 +112,7 @@ export interface Settings {
 
   // HTTP
   httpUrl?: string;
+  /** Persisted in seconds, not milliseconds. */
   httpPollInterval?: number;
   /** Last used "emit initial content" flag for the HTTP tail dialog */
   httpTailEmitInitial?: boolean;

@@ -19,6 +19,7 @@ import { getSharedMainApi } from "./sharedMainApi";
 import { ExportFileService } from "./ExportFileService";
 import { entryPayloadStore } from "./EntryPayloadStore";
 import { IPC_BATCH_SIZE } from "../constants/logViewer";
+import { DEFAULT_SETTINGS } from "../constants/settings";
 import { estimatePayloadBytes } from "../utils/estimatePayloadBytes";
 import type {
   HttpTailStatusPayload,
@@ -1861,7 +1862,9 @@ export function registerIpcHandlers(
         const { fetchElasticPitPage } = getParsers();
 
         const url = opts.url || settings.elasticUrl || "";
-        const requestedSize = Number(opts.size ?? settings.elasticSize ?? 1000);
+        const requestedSize = Number(
+          opts.size ?? settings.elasticSize ?? DEFAULT_SETTINGS.elasticSize,
+        );
         // One producer page must fit the renderer's sequential admission unit.
         const pageSize = Math.max(
           1,

@@ -23,6 +23,7 @@
  */
 
 import { StringDecoder } from "string_decoder";
+import { DEFAULT_SETTINGS } from "../constants/settings";
 import { responseChunks } from "../services/ResponseStream";
 import type { ActiveHttpTail, HttpTailTransferMode } from "../types/ipc";
 
@@ -56,7 +57,7 @@ export interface HttpTailCallbacks {
 }
 
 export interface HttpTailOptions {
-  /** Polling interval in ms. Defaults to 2000. Minimum 250. */
+  /** Polling interval in ms. Defaults to the application interval; minimum 250 ms. */
   intervalMs?: number;
   /**
    * If true, emits the existing content of the file on first tick.
@@ -168,7 +169,10 @@ export class HttpTailManager {
       throw new Error("invalid url: " + url);
     }
     const id = this.nextId++;
-    const intervalMs = Math.max(250, options.intervalMs ?? 2000);
+    const intervalMs = Math.max(
+      250,
+      options.intervalMs ?? DEFAULT_SETTINGS.httpPollInterval * 1000,
+    );
     const state: TailState = {
       id,
       url,

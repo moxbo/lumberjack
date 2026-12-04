@@ -335,7 +335,7 @@
       "tcpWindowControlHint": "Erlaubt TCP-Clients, dieses Fenster zu steuern",
       "http": "Konfigurieren Sie das HTTP-Polling für Log-Abfragen.",
       "httpUrlHint": "URL des HTTP-Endpunkts für Log-Daten",
-      "httpIntervalHint": "Abfrageintervall in Millisekunden",
+      "httpIntervalHint": "Zeit zwischen Abfragen in Sekunden (mindestens 1 Sekunde)",
       "elastic": "Verbindungseinstellungen für Elasticsearch-Abfragen.",
       "elasticUrlHint": "URL des Elasticsearch-Clusters",
       "elasticSizeHint": "Anzahl Ergebnisse pro Abfrage (max. 500.000)",

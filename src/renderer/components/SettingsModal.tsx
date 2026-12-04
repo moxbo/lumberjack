@@ -3,6 +3,7 @@
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type Locale, useI18n } from "../../utils/i18n";
+import { DEFAULT_SETTINGS } from "../../constants/settings";
 import logger from "../../utils/logger";
 import type {
   SettingsFormState as SettingsForm,
@@ -663,15 +664,18 @@ export function SettingsModal({
                     <input
                       id="http-interval"
                       type="number"
-                      min="500"
-                      step="500"
-                      value={form.httpInterval}
+                      min="1"
+                      step="any"
+                      value={form.httpIntervalSec}
                       disabled={!httpEnabled}
                       className="settings-input"
                       onInput={(e) =>
                         onFormChange({
                           ...form,
-                          httpInterval: Number(e.currentTarget.value || 5000),
+                          httpIntervalSec: Number(
+                            e.currentTarget.value ||
+                              DEFAULT_SETTINGS.httpPollInterval,
+                          ),
                         })
                       }
                     />
@@ -741,7 +745,10 @@ export function SettingsModal({
                               500000,
                               Math.max(
                                 1,
-                                Number(e.currentTarget.value || 10000),
+                                Number(
+                                  e.currentTarget.value ||
+                                    DEFAULT_SETTINGS.elasticSize,
+                                ),
                               ),
                             ),
                           })
@@ -946,7 +953,10 @@ export function SettingsModal({
                         onInput={(e) =>
                           onFormChange({
                             ...form,
-                            logMaxMB: Number(e.currentTarget.value || 5),
+                            logMaxMB: Number(
+                              e.currentTarget.value ||
+                                DEFAULT_SETTINGS.logMaxBytes / (1024 * 1024),
+                            ),
                           })
                         }
                         disabled={!fileLoggingEnabled || !form.logToFile}
@@ -1131,7 +1141,7 @@ export function SettingsModal({
                     <select
                       id="heapSizeMB"
                       className="settings-select"
-                      value={String(form.heapSizeMB || 4096)}
+                      value={String(form.heapSizeMB)}
                       onChange={(e) => {
                         const newValue = parseInt(e.currentTarget.value, 10);
                         onFormChange({

@@ -3,16 +3,17 @@
  * Provides type-safe settings validation and migration
  */
 
+import { isValidLiveEntryLimit } from "./liveIngestionLimit";
 import {
-  DEFAULT_LIVE_ENTRY_LIMIT,
-  isValidLiveEntryLimit,
-} from "./liveIngestionLimit";
+  DEFAULT_SETTINGS,
+  isValidTcpPort,
+  isValidPollIntervalSec,
+  migrateLegacyPollInterval,
+} from "../constants/settings";
 
 /**
  * Constants for validation bounds
  */
-const MIN_USER_PORT = 1024; // Ports below 1024 are reserved for system services
-const MAX_PORT = 65535;
 const MAX_LOG_SIZE_BYTES = 1024 * 1024 * 1024; // 1GB
 
 /**
@@ -22,7 +23,7 @@ export const SETTINGS_SCHEMA = {
   // Window settings
   windowBounds: {
     type: "object",
-    default: { width: 1200, height: 800 },
+    default: { ...DEFAULT_SETTINGS.windowBounds },
     validate: (val: { width: number; height: number } | null) => {
       if (typeof val !== "object" || val === null) return false;
       const { width, height } = val;
@@ -33,22 +34,20 @@ export const SETTINGS_SCHEMA = {
   // Network settings
   tcpPort: {
     type: "number",
-    default: 5000,
-    validate: (val: number) =>
-      Number.isInteger(val) && val >= MIN_USER_PORT && val <= MAX_PORT,
+    default: DEFAULT_SETTINGS.tcpPort,
+    validate: isValidTcpPort,
   },
 
   httpUrl: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.httpUrl,
     validate: (val: string) => val.length <= 2048,
   },
 
-  httpInterval: {
+  httpPollInterval: {
     type: "number",
-    default: 5000,
-    validate: (val: number) =>
-      Number.isInteger(val) && val >= 500 && val <= 300000,
+    default: DEFAULT_SETTINGS.httpPollInterval,
+    validate: isValidPollIntervalSec,
   },
 
   // UI settings
@@ -90,7 +89,7 @@ export const SETTINGS_SCHEMA = {
   // NEW: theme mode (persisted user choice)
   themeMode: {
     type: "string",
-    default: "system",
+    default: DEFAULT_SETTINGS.themeMode,
     validate: (val: string) => ["system", "light", "dark"].includes(val),
   },
 
@@ -146,57 +145,60 @@ export const SETTINGS_SCHEMA = {
   // Logging settings
   logToFile: {
     type: "boolean",
-    default: false,
+    default: DEFAULT_SETTINGS.logToFile,
     // accept both true and false as valid booleans
     validate: (val: boolean) => typeof val === "boolean",
   },
 
   logFilePath: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.logFilePath,
     validate: (val: string) => val.length <= 4096,
   },
 
   logMaxBytes: {
     type: "number",
-    default: 5 * 1024 * 1024,
+    default: DEFAULT_SETTINGS.logMaxBytes,
     validate: (val: number) =>
       Number.isInteger(val) && val >= 1024 && val <= MAX_LOG_SIZE_BYTES,
   },
 
   logMaxBackups: {
     type: "number",
-    default: 3,
+    default: DEFAULT_SETTINGS.logMaxBackups,
     validate: (val: number) => Number.isInteger(val) && val >= 0 && val <= 99,
   },
 
   liveEntryLimit: {
     type: "number",
-    default: DEFAULT_LIVE_ENTRY_LIMIT,
+    default: DEFAULT_SETTINGS.liveEntryLimit,
     validate: isValidLiveEntryLimit,
   },
-  filterDiagnosticsEnabled: { type: "boolean", default: false },
+  filterDiagnosticsEnabled: {
+    type: "boolean",
+    default: DEFAULT_SETTINGS.filterDiagnosticsEnabled,
+  },
 
   // Elasticsearch settings
   elasticUrl: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.elasticUrl,
     validate: (val: string) => val.length <= 2048,
   },
   elasticSize: {
     type: "number",
-    default: 10000,
+    default: DEFAULT_SETTINGS.elasticSize,
     validate: (val: number) =>
       Number.isInteger(val) && val >= 1 && val <= 500000,
   },
   elasticUser: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.elasticUser,
     validate: (val: string) => val.length <= 256,
   },
   elasticPassEnc: {
     type: "string",
-    default: "",
+    default: DEFAULT_SETTINGS.elasticPassEnc,
     validate: (val: string) => val.length <= 8192,
   },
 };
@@ -204,7 +206,7 @@ export const SETTINGS_SCHEMA = {
 /**
  * Current settings version for migration
  */
-export const SETTINGS_VERSION = 1;
+export const SETTINGS_VERSION = 2;
 
 /**
  * Validates a single setting value against its schema
@@ -265,10 +267,11 @@ export function validateSettings(settings: Record<string, unknown>): {
 } {
   const validated: Record<string, unknown> = {};
   const errors: string[] = [];
+  const current = migrateLegacyPollInterval(settings);
 
   // Validate each known setting
   for (const key of Object.keys(SETTINGS_SCHEMA)) {
-    const result = validateSetting(key, settings?.[key]);
+    const result = validateSetting(key, current[key]);
     validated[key] = result.value;
 
     if (!result.valid && result.error) {
@@ -290,14 +293,18 @@ export function mergeSettings(
   partialSettings: Record<string, unknown>,
   defaults: Record<string, unknown> | null = null,
 ): Record<string, unknown> {
-  const base = defaults || getDefaultSettings();
+  const base = defaults
+    ? migrateLegacyPollInterval(defaults)
+    : getDefaultSettings();
   const result: Record<string, unknown> = { ...base };
 
   if (!partialSettings || typeof partialSettings !== "object") {
     return result;
   }
 
-  for (const [key, value] of Object.entries(partialSettings)) {
+  for (const [key, value] of Object.entries(
+    migrateLegacyPollInterval(partialSettings),
+  )) {
     if (key in SETTINGS_SCHEMA) {
       // Skip undefined/null to avoid resetting to defaults unintentionally
       if (value === undefined || value === null) continue;
@@ -332,7 +339,9 @@ export function migrateSettings(
   settings: Record<string, unknown>,
   fromVersion: number,
 ): Record<string, unknown> {
-  const migrated: Record<string, unknown> = { ...settings };
+  const migrated: Record<string, unknown> = {
+    ...migrateLegacyPollInterval(settings),
+  };
 
   // Migration from version 0 (no version) to version 1
   if (fromVersion < 1) {
@@ -344,9 +353,6 @@ export function migrateSettings(
       }
     }
   }
-
-  // Add future migrations here as needed
-  // if (fromVersion < 2) { ... }
 
   return migrated;
 }

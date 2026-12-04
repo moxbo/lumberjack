@@ -3,10 +3,12 @@ import { normalizeSettingsForm, settingsFormPatch } from "../settingsForm";
 import { DEFAULT_LIVE_ENTRY_LIMIT } from "../liveIngestionLimit";
 
 describe("settings form normalization", () => {
-  it("uses the application's 4GB heap default and clears password edits", () => {
+  it("uses the same connection, logging, search and heap defaults as Main", () => {
     expect(normalizeSettingsForm({})).toMatchObject({
-      tcpPort: 5000,
-      httpInterval: 5000,
+      tcpPort: 4445,
+      httpIntervalSec: 5,
+      logMaxMB: 10,
+      elasticSize: 10_000,
       heapSizeMB: 4096,
       liveEntryLimit: DEFAULT_LIVE_ENTRY_LIMIT,
       elasticPassNew: "",
@@ -71,7 +73,7 @@ describe("settings form normalization", () => {
         ...normalizeSettingsForm({}),
         tcpPort: 65535,
         httpUrl: " https://logs.test ",
-        httpInterval: -1,
+        httpIntervalSec: -1,
         logFilePath: " logs/output.log ",
         logMaxMB: 2.5,
         logMaxBackups: 0,

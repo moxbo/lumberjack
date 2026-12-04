@@ -11,7 +11,7 @@ export interface UseHttpPollCountdownOptions {
   /** Active poll id, or null when polling is stopped. */
   httpPollId: number | null;
   /** The real poll interval in ms currently in effect, or null. */
-  currentPollInterval: number | null;
+  currentPollIntervalMs: number | null;
 }
 
 export interface UseHttpPollCountdownReturn {
@@ -23,7 +23,7 @@ export interface UseHttpPollCountdownReturn {
 
 export function useHttpPollCountdown({
   httpPollId,
-  currentPollInterval,
+  currentPollIntervalMs,
 }: UseHttpPollCountdownOptions): UseHttpPollCountdownReturn {
   const [nextPollDueAt, setNextPollDueAt] = useState<number | null>(null);
   const [nextPollIn, setNextPollIn] = useState<string>("");
@@ -36,33 +36,32 @@ export function useHttpPollCountdown({
     let t = 0 as unknown as number;
     const tick = () => {
       const ms = Math.max(0, Number(nextPollDueAt) - Date.now());
-      const active = httpPollId != null && currentPollInterval != null;
+      const active = httpPollId != null && currentPollIntervalMs != null;
       setNextPollIn(ms > 0 ? `${Math.ceil(ms / 1000)}s` : active ? "0s" : "");
     };
     tick();
     t = window.setInterval(tick, 250) as unknown as number;
     return () => clearInterval(t as unknown as number);
-  }, [nextPollDueAt, httpPollId, currentPollInterval]);
+  }, [nextPollDueAt, httpPollId, currentPollIntervalMs]);
 
   // Keep the countdown running even when individual ticks emit no events.
   useEffect(() => {
-    const interval =
-      currentPollInterval != null ? Math.max(500, currentPollInterval) : null;
-    if (httpPollId == null || interval == null) {
+    if (httpPollId == null || currentPollIntervalMs == null) {
       return;
     }
+    const intervalMs = Math.max(500, currentPollIntervalMs);
     // On (re-)start, set DueAt immediately.
-    setNextPollDueAt(Date.now() + interval);
+    setNextPollDueAt(Date.now() + intervalMs);
 
     // Then keep re-arming it on the real interval.
     const h = window.setInterval(() => {
-      setNextPollDueAt(Date.now() + interval);
-    }, interval) as unknown as number;
+      setNextPollDueAt(Date.now() + intervalMs);
+    }, intervalMs) as unknown as number;
 
     return () => {
       clearInterval(h as unknown as number);
     };
-  }, [httpPollId, currentPollInterval]);
+  }, [httpPollId, currentPollIntervalMs]);
 
   return { nextPollIn, setNextPollDueAt };
 }

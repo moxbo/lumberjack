@@ -9,6 +9,35 @@ import {
   validateSettings,
 } from "../settings";
 
+describe("connection settings schema", () => {
+  it("uses the runtime defaults and accepts all valid TCP ports", () => {
+    expect(getDefaultSettings()).toMatchObject({
+      tcpPort: 4445,
+      httpPollInterval: 5,
+    });
+    expect(validateSetting("tcpPort", 443)).toEqual({
+      valid: true,
+      value: 443,
+    });
+  });
+
+  it.each([
+    [{ httpInterval: 7500 }, 7.5],
+    [{ _version: 1, httpInterval: 500 }, 1],
+    [{ _version: 1, httpPollInterval: 5000, httpInterval: 7500 }, 5000],
+  ])(
+    "converts only the historical millisecond field, exactly once",
+    (input, seconds) => {
+      const parsed = parseSettingsJSON(JSON.stringify(input));
+      expect(parsed.settings).toMatchObject({ httpPollInterval: seconds });
+      expect(parsed.settings).not.toHaveProperty("httpInterval");
+      expect(
+        parseSettingsJSON(stringifySettingsJSON(parsed.settings!).json!),
+      ).toEqual(parsed);
+    },
+  );
+});
+
 describe("live entry limit settings schema", () => {
   it("adds the finite default to new and legacy settings", () => {
     expect(getDefaultSettings().liveEntryLimit).toBe(DEFAULT_LIVE_ENTRY_LIMIT);
