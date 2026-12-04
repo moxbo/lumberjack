@@ -19,8 +19,7 @@
 
 ### Step 1: Verify Build
 ```bash
-cd /Users/mo/develop/my-electron-app
-npm run prebuild
+npm run build:prod
 # Expected output: ✡ Done (no errors)
 ```
 
@@ -127,7 +126,7 @@ If issues arise:
 git checkout src/main/main.ts
 
 # Rebuild
-npm run prebuild
+npm run build:prod
 
 # Rebuild distribution
 npm run build:portable  # or build:mac:dmg
@@ -175,7 +174,7 @@ npm run dev
 ## Deployment Checklist
 
 - [ ] Code changes reviewed
-- [ ] Build succeeds (npm run prebuild ✓)
+- [ ] Build succeeds (`npm run build:prod`)
 - [ ] No new errors in logs
 - [ ] Icon resolution verified
 - [ ] Freeze monitor working

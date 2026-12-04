@@ -14,15 +14,10 @@ Für konkrete Aufgaben: [Priorisierter Copilot-Umsetzungsplan mit Codebelegen un
 - Haupt-Einstiegspunkte
   - Main: `src/main/main.ts`
   - IPC: `src/main/ipcHandlers.ts`
-  - Renderer: `src/renderer/**`
-  - Preload: `preload.ts` → gebündelt nach `preload.cjs`
-- Builds/Artefakte
-  - Main/IPC: gebündelt nach `dist-main/main.cjs` und `dist-main/ipcHandlers.cjs`
-  - Renderer: `vite build` → `dist/`
-  - Preload: `preload.cjs` im Projektroot (wird von `BrowserWindow.webPreferences.preload` genutzt)
-- Besondere Pfade/Lade-Logik
-  - `BrowserWindow` lädt im Dev-Modus via `VITE_DEV_SERVER_URL`, ansonsten `dist/index.html` (verschiedene Kandidatenpfade, siehe `createWindow`).
-  - Preload wird über `path.join(app.getAppPath(), 'preload.cjs')` eingebunden – der Pfad muss nach dem Build existieren.
+  - Renderer: `index.html` → `src/main/util/main.tsx` → `src/renderer/App.tsx`
+  - Preload: `preload.ts`
+- Lokal startet `electron .` mit `dist-main/main.cjs`. Preload und Renderer liegen unter `release/app/dist/preload/preload.js` und `release/app/dist/renderer/index.html`. Im Dev-Modus ersetzt `VITE_DEV_SERVER_URL` nur die Renderer-URL.
+- Im Paket ist `release/app/` das App-Verzeichnis. Das generierte Manifest startet `dist/main/main.js`; `resolvePreloadPath` und `createWindow` finden relativ dazu `dist/preload/preload.js` und `dist/renderer/index.html`. Parser und Filterprozess liegen unter `dist/main/`.
 
 ---
 
@@ -33,7 +28,7 @@ Für konkrete Aufgaben: [Priorisierter Copilot-Umsetzungsplan mit Codebelegen un
 - Entwicklung (Vite + Electron Dev)
   - `npm run dev`
 - Produktionsnah lokal starten (ohne Dev-Server)
-  - `npm run start` (führt Prebuild + Renderer-Build aus und startet Electron)
+  - `npm start` (führt `build:prod` aus und startet Electron)
 - Typecheck
   - `npx tsc -p tsconfig.json --noEmit`
 - Lint
@@ -46,7 +41,7 @@ Für konkrete Aufgaben: [Priorisierter Copilot-Umsetzungsplan mit Codebelegen un
   - Windows (NSIS/portable): `npm run build:x64`
   - macOS (dmg/zip, no-sign): `npm run build:mac:dmg`
 
-Hinweis: Viele Befehle triggern zunächst `prebuild`, das Parser/Settings nach CJS transpiliert und Main/Preload bundelt.
+`npm run build` erzeugt zuerst mit `prepack:app` das Release-Manifest und die Ressourcen und ruft dann `build:prod` auf. `build:prod` führt `build:electron` und `build:renderer` je einmal aus. Für Electron-Bundles allein `npm run build:electron` verwenden (ersetzt den früheren npm-Lifecycle-Hook `prebuild`). Die zusätzlichen lokalen und paketierten Dateinamen sind Kopien desselben CJS-Bundles.
 
 ---
 
@@ -74,7 +69,7 @@ Hinweis: Viele Befehle triggern zunächst `prebuild`, das Parser/Settings nach C
 1. Build/Typecheck
 
 - `npx tsc -p tsconfig.json --noEmit`
-- `npm run prebuild` und `npm run build:renderer`
+- `npm run build:prod`
 
 2. Lint
 
@@ -87,7 +82,7 @@ Hinweis: Viele Befehle triggern zunächst `prebuild`, das Parser/Settings nach C
 4. Smoke-Test (manuell, kurz)
 
 - Dev: `npm run dev` – es öffnet sich ein Fenster, `index.html` lädt ohne „did-fail-load“. Keine uncaught errors im Main-Log.
-- Start: `npm run start` – Fenster lädt `dist/index.html`, Menü funktioniert, keine Renderer-Fehler.
+- Start: `npm start` – Fenster lädt `release/app/dist/renderer/index.html`, Menü funktioniert, keine Renderer-Fehler.
 
 Abschluss: Kurzer Delta-Report (Welche Dateien? Warum? Ergebnis) + Mapping Anforderung → Done/Deferred.
 
@@ -149,7 +144,7 @@ Abschluss: Kurzer Delta-Report (Welche Dateien? Warum? Ergebnis) + Mapping Anfor
 
 System/Repo-Briefing
 
-- Projekt: Electron + Vite + TypeScript. Main unter `src/main/main.ts`, Renderer unter `src/renderer/**`, Preload aus `preload.ts` → `preload.cjs`.
+- Projekt: Electron + Vite + TypeScript. Main unter `src/main/main.ts`, Renderer unter `src/renderer/**`, Preload aus `preload.ts` → `release/app/dist/preload/preload.js`.
 - Nutze nur vorhandene Skripte. Keine Netzwerkaufrufe. Keine dist/release‑Edits.
 
 Ziel(e)

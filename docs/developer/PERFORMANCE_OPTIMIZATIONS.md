@@ -136,7 +136,7 @@ The window now shows as soon as the renderer has loaded and painted, rather than
 
 To validate improvements:
 
-1. Build the app: `npm run prebuild && npm run build:renderer`
+1. Build the app: `npm run build:prod`
 2. Run the app: `npm start` or packaged executable
 3. Check console logs for performance marks
 4. Compare window visible time vs previous ~20s baseline

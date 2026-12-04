@@ -198,10 +198,14 @@ test of the production build, and container integration tests
 must all succeed. Failed, cancelled, or skipped required checks block both the
 release build and publication; a prepared draft is not published.
 
-To run the desktop gate locally, run `npm run build:prod`, then
+To run the desktop gate locally, run `npm run build`, then
 `npx --no-install playwright test tests/e2e/refactored-data-flow.spec.ts`
 (prefix the latter with `xvfb-run -a` on headless Linux). The tests use a fresh
 profile and verify file import, filtering, exported contents and settings persistence.
+
+`npm run build` generates the release manifest/resources and calls `build:prod`
+once. Use `npm run build:prod` when only runtime bundles are needed, or
+`npm run build:electron` for the Electron bundles without the Vite renderer.
 
 The release tag is resolved to an immutable commit SHA, shared by all checks,
 release builds, and finalization. Existing tags are released unchanged. Successful

@@ -20,7 +20,7 @@ const mainPath = path.join(projectRoot, "dist-main/main.cjs");
 // Verify main entry point exists before running tests
 if (!fs.existsSync(mainPath)) {
   throw new Error(
-    `Main entry point not found: ${mainPath}\nRun 'npm run prebuild' first.`,
+    `Main entry point not found: ${mainPath}\nRun 'npm run build:prod' first.`,
   );
 }
 

@@ -25,7 +25,7 @@
 
 ### Kompilation ✅
 
-- [ ] `npm run prebuild` erfolgreich ausgeführt
+- [ ] `npm run build:prod` erfolgreich ausgeführt
 - [ ] `dist-main/main.cjs` erstellt (219.8 KB)
 - [ ] `dist-main/ipcHandlers.cjs` erstellt
 - [ ] Keine TypeScript-Fehler
@@ -207,5 +207,4 @@ if (process.platform === "win32") {
 ---
 
 **Alles abgehakt?** ✅ Dann ist das Fix ready! 🎉
-
 

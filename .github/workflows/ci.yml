@@ -72,7 +72,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build:prod
+      - name: Build local and packaged entry points
+        run: npm run build
       - name: Install Linux display dependencies
         run: npx --no-install playwright install-deps chromium
       - name: Smoke-test the built Electron app
