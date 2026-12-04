@@ -4,6 +4,8 @@ Ziel dieses Dokuments: Eine robuste, projektpassende Arbeitsanweisung für Copil
 
 Referenz: Praktische Tipps von GitHub: https://gh.io/copilot-coding-agent-tips
 
+Für konkrete Aufgaben: [Priorisierter Copilot-Umsetzungsplan mit Codebelegen und Abnahmekriterien](../../.github/prompts/lumberjack-umsetzungsplan.prompt.md).
+
 ---
 
 ## Projektüberblick (Stack & Struktur)
