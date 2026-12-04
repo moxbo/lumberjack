@@ -4,7 +4,7 @@ description: "Priorisierte, einzeln beauftragbare Verbesserungen für Lumberjack
 
 # Lumberjack: Umsetzungsplan für Copilot
 
-**Arbeitsstand (04.12.2026):** **K1–K3, Q1–Q2, R1–R4 und B1** sind umgesetzt. Nächstes offenes Paket: **M1** (Statistikdialog messen). [Rust](#architekturentscheidung-rust) zuerst für große Dateiimporte (RS1), danach für die seitenweise Nachrichtensuche (RS3) prüfen. Beides geht ohne Wechsel von Electron zu Tauri.
+**Arbeitsstand (04.12.2026):** **K1–K3, Q1–Q2, R1–R4, B1 und M1** sind umgesetzt. Der Zeitraum der Elasticsearch-Suche wird nur an den Server geschickt, nicht mehr als lokaler Listenfilter angewendet. Die optionalen Rust-Versuche und Funktionen sind offen.
 
 **Auftrag für Copilot:** Bearbeite genau die angegebene Paket-ID. Ist keine ID angegeben, beginne mit dem ersten noch offenen Paket. Prüfe den Befund am aktuellen Stand. Schreibe bei einem Fehler zuerst den Regressionstest; sichere bei einem Refactoring zuerst das bestehende Verhalten ab. Pro Paket ein reviewbarer PR. Nenne zum Schluss das erreichte Abnahmekriterium und offene Grenzen. Ist das Problem bereits gelöst, belege das, statt nochmals umzubauen.
 
@@ -55,9 +55,18 @@ Ein weiterer kleiner, rein mechanischer PR ist sinnvoll, **wenn der Einstiegspun
 
 ## Performance – erst messen, dann entscheiden
 
-**M1 · Statistikdialog für große Ansichten.** Nur bei geöffnetem Dialog baut [`filteredStatsEntries`](../../src/renderer/App.tsx#L2090-L2101) ein Set aller sichtbaren IDs, läuft über den gesamten Bestand und erzeugt neue Zeilenobjekte. Der [Dialog](../../src/renderer/components/StatsDialog.tsx#L31-L44) durchläuft diese für Zusammenfassung, Histogramm, Top-Logger und Zeitverteilung erneut. Das ist ein belegter Aufwand, aber noch keine gemessene Verzögerung.
+**M1 · Statistikdialog für große Ansichten (umgesetzt).** Der [Dialog](../../src/renderer/components/StatsDialog.tsx) aggregiert die [Metadaten der sichtbaren IDs](../../src/utils/analytics.ts) statt den Gesamtbestand zu kopieren. Beim chronologisch sortierten Snapshot reicht ein Durchlauf; stimmen die Zeitgrenzen an den Enden nicht, werden nur die Zeit-Buckets neu berechnet. Der geschlossene Dialog rechnet nicht. Fehlende/ungültige Zeitstempel verändern weder Spannweite noch Buckets.
 
-Öffnen und Aktualisieren bei Live-Appends mit 50.000 und 500.000 Einträgen messen – einmal mit allen, einmal mit wenigen sichtbaren Treffern. Dann über die sichtbaren IDs und den vorhandenen Metadaten-Lookup aggregieren, ohne vollständige Payloads oder ein zweites Zeilenarray zu laden. Zeit-Buckets dürfen einen zweiten begrenzten Durchlauf nutzen. **Abnahme:** identische Ergebnisse auch bei leeren Ansichten und ungültigen Zeitstempeln; Median der Öffnungszeit und längster UI-Task vorher/nachher auf demselben Rechner. Das [bestehende Board](../../tests/performance/scenario.ts#L1-L15) misst **Suche**, nicht Statistik: dessen Verfahren wiederverwenden, die Ergebnisse nicht verwechseln.
+**Messung:** `npm run perf:stats` ([Statistik-Szenario](../../tests/performance/stats.board.spec.ts)), vorher `1360355`, nachher M1, jeweils auf demselben macOS-arm64-Rechner mit Electron 45.5.0 im Vordergrund. Pro Ansicht drei Öffnungen und drei einzelne Live-Appends. Zeiten in ms bis zum ersten Frame mit der richtigen Anzahl (Median); bei „längster Task“ jeweils der größte beobachtete Überlapp mit einem Renderer-Long-Task (ab 50 ms, 0 = keiner). Der Append-Wert enthält auch Persistenz, Publikation und ggf. Filterung, nicht nur die Statistikrechnung.
+
+| Ausgangsbestand / Ansicht | Öffnen vorher → nachher | Längster Task Öffnen | Live-Update vorher → nachher | Längster Task Live |
+|---|---:|---:|---:|---:|
+| 50.000 / alle | 21,9 → 12,0 | 0 → 0 | 74,9 → 64,4 | 0 → 0 |
+| 50.000 / nur ERROR (1 von 1.000) | 9,2 → 10,9 | 0 → 0 | 97,9 → 96,1 | 0 → 0 |
+| 500.000 / alle | 206,8 → 92,8 | 205,9 → 187,0 | 481,2 → 375,4 | 234,0 → 124,0 |
+| 500.000 / nur ERROR (1 von 1.000) | 30,8 → 8,8 | 0 → 0 | 339,9 → 298,2 | 60,0 → 0 |
+
+Die kleine, stark gefilterte Ansicht zeigte beim Öffnen keinen Gewinn. Die 500.000er-Vollansicht erzeugt weiterhin Long Tasks. Dies sind lokale Vergleichswerte, kein CI-Zeitlimit.
 
 ## Architekturentscheidung: Rust
 

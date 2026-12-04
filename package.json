@@ -32,6 +32,7 @@
     "test:filter-latency": "tsx ./scripts/test-filter-latency.ts",
     "perf:board": "npm run build:prod && npm run perf:board:measure",
     "perf:board:measure": "playwright test --config tests/performance/playwright.config.ts && tsx tests/performance/report.ts",
+    "perf:stats": "npm run build:prod && cross-env STATS_BOARD=1 playwright test --config tests/performance/playwright.config.ts",
     "lint": "eslint src --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",
     "format": "prettier --write .",
