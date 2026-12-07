@@ -1,4 +1,4 @@
-import { test, expect } from "./electron-fixtures";
+import { test, expect, openLogFiles } from "./electron-fixtures";
 import { writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
@@ -84,8 +84,19 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("switches and restores layouts independently of theme, with accessible resizing", async ({
+  electronApp,
   window,
+  testUserData,
 }) => {
+  const file = path.join(testUserData, "resize.ndjson");
+  await writeFile(
+    file,
+    JSON.stringify({ message: "resize inspector", timestamp: "2026-01-01" }),
+  );
+  const selectEntry = async () => {
+    await openLogFiles(electronApp, [file]);
+    await window.getByRole("option", { name: /resize inspector/ }).click();
+  };
   await expect(window.locator("#splash-screen")).toHaveCount(0);
   await window.setViewportSize({ width: 1440, height: 960 });
   await window.evaluate(() =>
@@ -94,6 +105,7 @@ test("switches and restores layouts independently of theme, with accessible resi
   await window.reload();
   await expect(window.locator("#splash-screen")).toHaveCount(0);
   await expect(window.locator("html")).toHaveAttribute("data-theme", "light");
+  await selectEntry();
   await window.locator("#layout-right").click();
   const layout = window.locator(".layout");
   await expect(layout).toHaveAttribute("data-detail-layout", "right");
@@ -126,6 +138,7 @@ test("switches and restores layouts independently of theme, with accessible resi
   await expect(window.locator("#splash-screen")).toHaveCount(0);
   await expect(layout).toHaveAttribute("data-detail-layout", "right");
   await expect(window.locator("html")).toHaveAttribute("data-theme", "dark");
+  await selectEntry();
   await expect(window.locator(".overlay")).toHaveJSProperty(
     "clientWidth",
     initialWidth + 20,

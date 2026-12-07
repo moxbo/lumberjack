@@ -150,6 +150,10 @@ export async function openLogFiles(
   app: ElectronApplication,
   paths: string[],
 ): Promise<void> {
+  // This helper sends menu:cmd directly, bypassing Main's window-ready queue.
+  const window = await app.firstWindow();
+  await expect(window.locator("#btnOpenLogs")).toBeVisible();
+  await expect(window.locator("#splash-screen")).toHaveCount(0);
   await app.evaluate(({ dialog, BrowserWindow }, filePaths) => {
     BrowserWindow.getFocusedWindow = () =>
       BrowserWindow.getAllWindows()[0] ?? null;
