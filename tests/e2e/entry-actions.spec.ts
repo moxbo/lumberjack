@@ -2,6 +2,48 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, openLogFiles, test } from "./electron-fixtures";
 
+test("adopts a real trace ID but never installs a filter for a truncated ID", async ({
+  electronApp,
+  window: page,
+  testUserData,
+}) => {
+  const file = join(testUserData, "traces.ndjson");
+  await writeFile(
+    file,
+    [
+      {
+        timestamp: "2026-01-01",
+        logger: "normal",
+        message: "one",
+        mdc: { trace_id: "trace42" },
+      },
+      {
+        timestamp: "2026-01-02",
+        logger: "retained",
+        message: "x".repeat(300_000),
+        mdc: { trace_id: "T".repeat(2200) },
+      },
+    ]
+      .map((entry) => JSON.stringify(entry))
+      .join("\n"),
+  );
+  await openLogFiles(electronApp, [file]);
+  const rows = page.locator(".list .row");
+  const adopt = page.getByRole("menuitem", { name: /Trace.?ID/i });
+  await expect(rows).toHaveCount(2);
+  await rows.filter({ hasText: "normal" }).click({ button: "right" });
+  await adopt.click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("normal");
+  await page.getByRole("button", { name: /TraceID: trace42/i }).click();
+  await rows.filter({ hasText: "retained" }).click({ button: "right" });
+  await adopt.click();
+  await expect(
+    page.getByText(/keine filterbare Trace-ID|no filterable trace ID/i),
+  ).toBeVisible();
+  await expect(page.locator("#countFiltered")).toHaveText("2");
+});
+
 test("actions target the clicked selection and only offer usable fields", async ({
   electronApp,
   window: page,

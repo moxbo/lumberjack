@@ -377,6 +377,12 @@ export function useEntryManagement({
       }
 
       const metadata = accepted.map((entry, index): PagedEntryMetadata => {
+        const indexedTrace: unknown = entry.mdc?.TraceID;
+        const partialContext = entry._payloadMdcTruncated === true;
+        const knownTrace =
+          typeof indexedTrace === "string" &&
+          indexedTrace.trim() &&
+          !(partialContext && indexedTrace.endsWith("…"));
         const base: PagedEntryMetadata = {
           _id: ids[index]!,
           timestamp: entry.timestamp ?? null,
@@ -387,10 +393,11 @@ export function useEntryManagement({
           thread: entry.thread ?? null,
           // LoggingStore has already canonicalized MDC keys. An incomplete
           // preview may still require an explicit inspection on user request.
-          traceId:
-            entry.mdc?.TraceID ||
-            entry.traceId ||
-            (entry._payloadMdcTruncated ? undefined : null),
+          traceId: knownTrace
+            ? indexedTrace
+            : partialContext
+              ? undefined
+              : null,
         };
         if (legacyMarkedSignatures[index])
           base.legacyMarkKey = legacyMarkedSignatures[index];

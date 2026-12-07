@@ -26,6 +26,7 @@ import { DiagnosticContextFilter } from "../store/dcFilter";
 import type { PagedEntryMetadata } from "./useEntryManagement";
 import { compareByTimestampId } from "../utils/sort";
 import { findTraceId } from "../utils/mdc";
+import { matchesDcFilter } from "../utils/dcMatch";
 import type { PagedLogRepository } from "../store/paged/PagedLogRepository";
 import type { PagedTimestamp } from "../store/paged/types";
 import { pagedLogRepository } from "../store/paged/session";
@@ -231,7 +232,15 @@ export function useContextMenuActions(
               full.mdc && typeof full.mdc === "object"
                 ? findTraceId(full.mdc as Record<string, unknown>)
                 : null;
-            if (id) ids.add(id);
+            // A clipped preview must not turn a trace prefix into a real ID,
+            // nor install a filter that would exclude the clicked entry.
+            if (
+              id &&
+              matchesDcFilter(preview.mdc as Record<string, unknown> | null, [
+                { key: "TraceID", value: id, active: true },
+              ])
+            )
+              ids.add(id);
           }
         }
         if (repository.databaseName !== dataset) return;
@@ -250,6 +259,7 @@ export function useContextMenuActions(
   }, [repository, targets, showAlert, t, closeContextMenu]);
 
   const copyTsMsg = useCallback(async (): Promise<void> => {
+    const dataset = repository.databaseName;
     closeContextMenu();
     try {
       const selectedIdsInVisualOrder = targets
@@ -262,6 +272,7 @@ export function useContextMenuActions(
         start < selectedIdsInVisualOrder.length;
         start += 256
       ) {
+        if (repository.databaseName !== dataset) return;
         const ids = selectedIdsInVisualOrder.slice(start, start + 256);
         const payloads = await repository.getPayloads(ids);
         for (const id of ids) {
@@ -276,6 +287,7 @@ export function useContextMenuActions(
         }
       }
       const text = lines.join("\n");
+      if (repository.databaseName !== dataset) return;
       if ((navigator as any)?.clipboard?.writeText)
         await (navigator as any).clipboard.writeText(text);
       else {
