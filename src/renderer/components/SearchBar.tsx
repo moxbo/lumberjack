@@ -18,6 +18,7 @@ import { WorkspaceIcon } from "./WorkspaceToolbar";
 import { HistoryInput } from "./HistoryInput";
 
 export interface SearchBarProps {
+  resetVersion?: number;
   search: string;
   setSearch: (v: string) => void;
   searchMode: "insensitive" | "sensitive" | "regex";
@@ -43,6 +44,7 @@ export interface SearchBarProps {
 }
 
 export function SearchBar({
+  resetVersion,
   search,
   setSearch,
   searchMode,
@@ -66,6 +68,7 @@ export function SearchBar({
     <div className="section workspace-search">
       <div className="search-wrapper" style={{ position: "relative" }}>
         <HistoryInput
+          resetVersion={resetVersion}
           id="searchText"
           inputRef={searchInputRef}
           type="search"

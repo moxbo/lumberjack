@@ -10,6 +10,7 @@ import { LOG_LEVELS } from "../../constants/logViewer";
 import { HistoryInput } from "./HistoryInput";
 
 interface FilterSectionProps {
+  resetVersion?: number;
   expanded: boolean;
   stdFiltersEnabled: boolean;
   filter: FilterState;
@@ -44,6 +45,7 @@ interface FilterSectionProps {
 }
 
 export function FilterSection({
+  resetVersion,
   expanded,
   stdFiltersEnabled,
   filter,
@@ -112,6 +114,7 @@ export function FilterSection({
             <label htmlFor={id}>{t(`toolbar.${name}`)}</label>
             <div style={{ display: "inline-flex", alignItems: "center" }}>
               <HistoryInput
+                resetVersion={resetVersion}
                 id={id}
                 label={t(`toolbar.${name}`)}
                 placeholder={t(`toolbar.${name}Placeholder`)}

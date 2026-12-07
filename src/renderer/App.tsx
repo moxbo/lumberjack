@@ -1001,6 +1001,7 @@ export default function App(): JSX.Element {
   const countFiltered = visibleEntryIds.length;
   const countSelected = selected.size;
   const filterBarRef = useRef<HTMLDivElement>(null);
+  const [inputResetVersion, setInputResetVersion] = useState(0);
 
   function editActiveFilters() {
     setFiltersExpanded(true);
@@ -1012,6 +1013,7 @@ export default function App(): JSX.Element {
   }
 
   const clearAllFilters = useCallback(() => {
+    setInputResetVersion((version) => version + 1);
     cancelFiltering();
     cancelAutomaticNavigation();
     setSearch("");
@@ -2495,6 +2497,7 @@ export default function App(): JSX.Element {
           t={t}
         >
           <SearchBar
+            resetVersion={inputResetVersion}
             search={search}
             setSearch={commitSearch}
             searchMode={searchMode}
@@ -2541,6 +2544,7 @@ export default function App(): JSX.Element {
         </div>
         {/* Ausklappbare Filter-Sektion */}
         <FilterSection
+          resetVersion={inputResetVersion}
           expanded={filtersExpanded}
           stdFiltersEnabled={stdFiltersEnabled}
           filter={filter}

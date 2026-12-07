@@ -41,6 +41,7 @@ export function historyKeyAction(
 }
 
 interface HistoryInputProps {
+  resetVersion?: number;
   id: string;
   label: string;
   placeholder: string;
@@ -55,6 +56,7 @@ interface HistoryInputProps {
 }
 
 export function HistoryInput({
+  resetVersion,
   id,
   label,
   placeholder,
@@ -90,7 +92,7 @@ export function HistoryInput({
   useLayoutEffect(() => {
     setDraft(value);
     setList((current) => (current ? unselected : null));
-  }, [value]);
+  }, [value, resetVersion]);
   useLayoutEffect(() => {
     if (!canOpen) dismiss();
   }, [canOpen, dismiss]);

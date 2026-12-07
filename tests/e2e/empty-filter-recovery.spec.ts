@@ -49,7 +49,10 @@ test("recovers a filtered-out view without discarding other criteria or the navi
   await search.press("Enter");
   await expect(page.locator("#btnNextMatch")).toBeDisabled();
   await expect(page.locator(".list-empty")).toHaveCount(0);
+  // The committed logger is already empty. A full reset also clears its unsubmitted draft.
+  await logger.fill("not submitted");
   await page.locator("#btnClearFilters").click();
   await expect(page.locator("#countFiltered")).toHaveText("3");
   await expect(search).toHaveValue("");
+  await expect(logger).toHaveValue("");
 });
