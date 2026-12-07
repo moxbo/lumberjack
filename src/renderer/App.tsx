@@ -752,6 +752,8 @@ export default function App(): JSX.Element {
     ctxMenu,
     ctxRef,
     openContextMenu,
+    openSelectionMenu,
+    closeContextMenu,
     setCustomColors,
     pickerColor,
     setPickerColor,
@@ -1469,6 +1471,11 @@ export default function App(): JSX.Element {
 
   const onListKeyDown = (e: KeyboardEvent) => {
     if (!visibleEntryIds.length) return;
+    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+      e.preventDefault();
+      if (parentRef.current) openSelectionMenu(parentRef.current);
+      return;
+    }
     // Nur reagieren, wenn Fokus auf der Liste liegt
     // preventDefault stoppt Textcursor in Inputs außerhalb nicht, da wir nur bei Fokus der Liste sind
     try {
@@ -2714,6 +2721,8 @@ export default function App(): JSX.Element {
             countTotal={countTotal}
             countFiltered={countFiltered}
             countSelected={countSelected}
+            menuOpen={ctxMenu.open}
+            onEntryActions={openSelectionMenu}
             lastFilterStats={lastFilterStats}
             entriesLength={entries.length}
             clearing={clearing}
@@ -3020,6 +3029,7 @@ export default function App(): JSX.Element {
         x={ctxMenu.x}
         y={ctxMenu.y}
         ctxRef={ctxRef}
+        onClose={closeContextMenu}
         palette={palette}
         pickerColor={pickerColor}
         onPickerColorChange={setPickerColor}

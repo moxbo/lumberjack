@@ -51,7 +51,8 @@ export interface UseContextMenuActionsReturn {
   ctxMenu: ContextMenuState;
   ctxRef: RefObject<HTMLDivElement | null>;
   openContextMenu: (ev: MouseEvent, id: number) => void;
-  closeContextMenu: () => void;
+  openSelectionMenu: (trigger: HTMLElement) => void;
+  closeContextMenu: (restoreFocus?: boolean) => void;
 
   // Color palette
   customColors: string[];
@@ -93,6 +94,7 @@ export function useContextMenuActions(
     y: 0,
   });
   const ctxRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
   const [customColors, setCustomColors] = useState<string[]>([]);
   const [pickerColor, setPickerColor] = useState<string>("#ffcc00");
 
@@ -124,56 +126,57 @@ export function useContextMenuActions(
     });
   }, []);
 
-  const closeContextMenu = useCallback((): void => {
-    setCtxMenu({ open: false, x: 0, y: 0 });
-  }, []);
+  const closeContextMenu = useCallback(
+    (restoreFocus = true): void => {
+      const trigger = triggerRef.current;
+      triggerRef.current = null;
+      setCtxMenu({ open: false, x: 0, y: 0 });
+      if (restoreFocus)
+        (trigger?.isConnected ? trigger : parentRef.current)?.focus({
+          preventScroll: true,
+        });
+    },
+    [parentRef],
+  );
 
   useEffect(() => {
     if (!ctxMenu.open) return;
-    const onMouseDown = (e: MouseEvent): void => {
-      try {
-        if (!ctxRef.current) return closeContextMenu();
-        if (!ctxRef.current.contains(e.target as Node)) closeContextMenu();
-      } catch {
-        closeContextMenu();
-      }
-    };
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") closeContextMenu();
+    const onMouseDown = (event: MouseEvent): void => {
+      if (!(event.target instanceof Node)) return;
+      if (ctxRef.current?.contains(event.target)) return;
+      if (
+        triggerRef.current !== parentRef.current &&
+        triggerRef.current?.contains(event.target)
+      )
+        return;
+      closeContextMenu(false);
     };
     window.addEventListener("mousedown", onMouseDown, true);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onMouseDown, true);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [ctxMenu.open, closeContextMenu]);
+    return () => window.removeEventListener("mousedown", onMouseDown, true);
+  }, [ctxMenu.open, closeContextMenu, parentRef]);
+
+  const openSelectionMenu = (trigger: HTMLElement): void => {
+    if (!selected.size) return;
+    if (ctxMenu.open && trigger === triggerRef.current) {
+      closeContextMenu();
+      return;
+    }
+    const anchor =
+      trigger === parentRef.current
+        ? (trigger.querySelector('[role="option"][aria-selected="true"]') ??
+          trigger)
+        : trigger;
+    const bounds = anchor.getBoundingClientRect();
+    triggerRef.current = trigger;
+    setCtxMenu({ open: true, x: bounds.left, y: bounds.bottom });
+  };
 
   const openContextMenu = useCallback(
     (ev: MouseEvent, id: number): void => {
-      try {
-        ev.preventDefault();
-        setSelected((prev) => {
-          if (prev && prev.has(id)) return prev;
-          return new Set([id]);
-        });
-        setCtxMenu({ open: true, x: ev.clientX, y: ev.clientY });
-        // Keep the list focused even after opening the context menu
-        try {
-          setTimeout(() => {
-            if (
-              parentRef.current &&
-              !parentRef.current.contains(document.activeElement || null)
-            ) {
-              parentRef.current?.focus({ preventScroll: true });
-            }
-          }, 0);
-        } catch (err) {
-          logger.warn("Failed to restore focus after context menu:", err);
-        }
-      } catch (err) {
-        logger.error("openContextMenu error:", err);
-      }
+      ev.preventDefault();
+      setSelected((prev) => (prev.has(id) ? prev : new Set([id])));
+      triggerRef.current = parentRef.current;
+      setCtxMenu({ open: true, x: ev.clientX, y: ev.clientY });
     },
     [setSelected, parentRef],
   );
@@ -298,6 +301,7 @@ export function useContextMenuActions(
     ctxMenu,
     ctxRef,
     openContextMenu,
+    openSelectionMenu,
     closeContextMenu,
     customColors,
     setCustomColors,

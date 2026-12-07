@@ -989,21 +989,31 @@ body {
 .context-menu {
   position: fixed;
   min-width: 180px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  box-sizing: border-box;
   background: var(--color-bg-paper);
   border: 1px solid var(--color-border);
   border-radius: 8px;
   box-shadow: var(--shadow-lg);
   z-index: var(--z-dropdown);
-  overflow: hidden;
+  overflow: auto;
 }
 
 .context-menu .item {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
   padding: 8px 12px;
   cursor: pointer;
   user-select: none;
 }
 
-.context-menu .item:hover {
+.context-menu .item:hover:not(:disabled),
+.context-menu .item:focus-visible {
   background: var(--color-bg-hover);
 }
 
@@ -1030,6 +1040,14 @@ body {
   border-radius: 4px;
   cursor: pointer;
   border: 1px solid var(--color-border);
+  padding: 0;
+}
+
+.context-menu .custom-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
 }
 
 /* Color input wie eine Swatch darstellen */

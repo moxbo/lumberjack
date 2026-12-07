@@ -228,6 +228,18 @@
     "loading": "Loading …"
   },
   "contextMenu": {
+    "entryActions": "Entry actions",
+    "markWith": "Mark with {{color}}",
+    "colors": {
+      "#F59E0B": "Amber",
+      "#EF4444": "Red",
+      "#10B981": "Emerald",
+      "#3B82F6": "Blue",
+      "#8B5CF6": "Violet",
+      "#EC4899": "Pink",
+      "#14B8A6": "Teal",
+      "#6B7280": "Gray"
+    },
     "removeMark": "Remove mark",
     "color": "Color",
     "apply": "Apply",
@@ -787,7 +799,7 @@
     "tips": {
       "heading": "Tips & Tricks",
       "commandPalette": "for quick access to all commands",
-      "contextMenu": "Right-click on rows for marking & colors",
+      "contextMenu": "Entry actions: right-click, Shift+F10 or ⋯ beside the selection",
       "followMode": "Auto-scroll to new entries when active",
       "traceTimeline": "Trace visualization in the detail panel",
       "searchHistory": "Press ↓ in the search field for history",

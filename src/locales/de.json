@@ -228,6 +228,18 @@
     "loading": "Wird geladen …"
   },
   "contextMenu": {
+    "entryActions": "Eintragsaktionen",
+    "markWith": "Mit {{color}} markieren",
+    "colors": {
+      "#F59E0B": "Bernstein",
+      "#EF4444": "Rot",
+      "#10B981": "Smaragdgrün",
+      "#3B82F6": "Blau",
+      "#8B5CF6": "Violett",
+      "#EC4899": "Pink",
+      "#14B8A6": "Türkis",
+      "#6B7280": "Grau"
+    },
     "removeMark": "Markierung löschen",
     "color": "Farbe",
     "apply": "Anwenden",
@@ -787,7 +799,7 @@
     "tips": {
       "heading": "Tipps & Tricks",
       "commandPalette": "für schnellen Zugriff auf alle Befehle",
-      "contextMenu": "Rechtsklick auf Zeilen für Markierungen & Farben",
+      "contextMenu": "Eintragsaktionen: Rechtsklick, Umschalt+F10 oder ⋯ bei der Auswahl",
       "followMode": "Auto-Scroll zu neuen Einträgen wenn aktiv",
       "traceTimeline": "Trace-Visualisierung im Detail-Panel",
       "searchHistory": "Drücke ↓ im Suchfeld für Historie",
