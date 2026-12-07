@@ -6,7 +6,7 @@
  * and prev/next match navigation buttons.
  */
 import { createPortal, type RefObject } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { JSX } from "preact/jsx-runtime";
 import { useI18n } from "../../utils/i18n";
 import type { ReadonlySequence } from "../../utils/metadataSnapshot";
@@ -15,6 +15,7 @@ import {
   shouldNavigateCommittedSearch,
 } from "../progressiveSearch";
 import { WorkspaceIcon } from "./WorkspaceToolbar";
+import { HistoryInput } from "./HistoryInput";
 
 export interface SearchBarProps {
   search: string;
@@ -25,18 +26,7 @@ export interface SearchBarProps {
   setShowSearchOptions: (v: boolean) => void;
   // Search history
   fltHistSearch: string[];
-  showSearchHist: boolean;
-  setShowSearchHist: (v: boolean) => void;
-  searchHistHighlightIdx: number;
-  setSearchHistHighlightIdx: (v: number) => void;
-  searchPos: { left: number; top: number; width: number } | null;
-  searchHistRef: RefObject<HTMLDivElement | null>;
-  searchPopRef: RefObject<HTMLDivElement | null>;
   searchInputRef: RefObject<HTMLInputElement | null>;
-  // Close other history popovers
-  setShowLoggerHist: (v: boolean) => void;
-  setShowThreadHist: (v: boolean) => void;
-  setShowMessageHist: (v: boolean) => void;
   // Filter history
   addFilterHistory: (
     kind: "search" | "logger" | "thread" | "message",
@@ -60,17 +50,7 @@ export function SearchBar({
   showSearchOptions,
   setShowSearchOptions,
   fltHistSearch,
-  showSearchHist,
-  setShowSearchHist,
-  searchHistHighlightIdx,
-  setSearchHistHighlightIdx,
-  searchPos,
-  searchHistRef,
-  searchPopRef,
   searchInputRef,
-  setShowLoggerHist,
-  setShowThreadHist,
-  setShowMessageHist,
   addFilterHistory,
   visibleMatchPositions,
   selectedOneIdx,
@@ -82,116 +62,30 @@ export function SearchBar({
   const [showSyntaxHelp, setShowSyntaxHelp] = useState(false);
   const syntaxHelpBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  // Local (uncommitted) search text. Typing only updates this; the search is
-  // applied via setSearch when the user presses Enter. This
-  // avoids "search while typing" – the search only triggers on Enter.
-  const [searchVal, setSearchVal] = useState(search);
-  // Keep local value in sync when `search` changes from outside (history pick,
-  // clearing the search, applying a profile, etc.).
-  useEffect(() => setSearchVal(search), [search]);
-
   return (
     <div className="section workspace-search">
       <div className="search-wrapper" style={{ position: "relative" }}>
-        <input
+        <HistoryInput
           id="searchText"
-          ref={searchInputRef}
+          inputRef={searchInputRef}
           type="search"
-          aria-label={t("toolbar.search")}
-          value={searchVal}
-          onInput={(e) => {
-            setSearchVal(e.currentTarget.value);
-            if (!e.currentTarget.value) setSearch("");
-          }}
-          onKeyDown={(e) => {
-            const key = (e as any).key;
-            // Handle Enter: select highlighted item or go to next match
-            if (key === "Enter") {
-              e.preventDefault();
-              if (
-                showSearchHist &&
-                searchHistHighlightIdx >= 0 &&
-                searchHistHighlightIdx < fltHistSearch.length
-              ) {
-                e.preventDefault();
-                const selectedItem = fltHistSearch[searchHistHighlightIdx];
-                if (selectedItem !== undefined) {
-                  setSearch(selectedItem);
-                  addFilterHistory("search", selectedItem);
-                  setShowSearchHist(false);
-                  setSearchHistHighlightIdx(-1);
-                }
-              } else {
-                const val = (e.currentTarget as any).value as string;
-                setSearch(val);
-                addFilterHistory("search", val);
-                if (shouldNavigateCommittedSearch(val, search)) {
-                  gotoSearchMatch(1);
-                }
-              }
-              return;
-            }
-            // Arrow navigation when dropdown is open
-            if (key === "ArrowDown") {
-              if (showSearchHist && fltHistSearch.length > 0) {
-                e.preventDefault();
-                setSearchHistHighlightIdx(
-                  Math.min(
-                    searchHistHighlightIdx + 1,
-                    fltHistSearch.length - 1,
-                  ),
-                );
-              } else {
-                setShowSearchHist(true);
-                setSearchHistHighlightIdx(-1);
-              }
-              return;
-            }
-            if (key === "ArrowUp" && showSearchHist) {
-              e.preventDefault();
-              setSearchHistHighlightIdx(
-                Math.max(searchHistHighlightIdx - 1, 0),
-              );
-              return;
-            }
-            if (key === "Escape" && showSearchHist) {
-              e.preventDefault();
-              setShowSearchHist(false);
-              setSearchHistHighlightIdx(-1);
-              return;
-            }
-            if (key === "Home" && showSearchHist) {
-              e.preventDefault();
-              setSearchHistHighlightIdx(0);
-              return;
-            }
-            if (key === "End" && showSearchHist) {
-              e.preventDefault();
-              setSearchHistHighlightIdx(fltHistSearch.length - 1);
-              return;
-            }
-            const keyLower = key?.toLowerCase?.() || "";
-            if (
-              keyLower === "a" &&
-              ((e as any).ctrlKey || (e as any).metaKey)
-            ) {
-              e.preventDefault();
-              try {
-                (e.currentTarget as HTMLInputElement).select();
-              } catch {}
-            }
-          }}
-          onFocus={() => {
-            setShowLoggerHist(false);
-            setShowThreadHist(false);
-            setShowMessageHist(false);
-            setShowSearchHist(true);
-            setSearchHistHighlightIdx(-1);
-          }}
-          onBlur={(e) => addFilterHistory("search", e.currentTarget.value)}
+          label={t("toolbar.search")}
           placeholder={t("toolbar.searchPlaceholder")}
-          autocomplete="off"
-          style={{ paddingRight: "26px" }}
+          style={{ paddingRight: fltHistSearch.length ? "52px" : "26px" }}
+          value={search}
+          items={fltHistSearch}
+          onClear={() => setSearch("")}
+          onCommit={(value, source) => {
+            addFilterHistory("search", value);
+            if (
+              source === "draft" &&
+              shouldNavigateCommittedSearch(value, search)
+            ) {
+              if (visibleMatchPositions.length) gotoSearchMatch(1);
+            } else {
+              setSearch(value);
+            }
+          }}
         />
         <button
           type="button"
@@ -328,64 +222,6 @@ export function SearchBar({
             document.body,
           )}
       </div>
-      {/* Hidden ref element for positioning */}
-      <div
-        ref={searchHistRef}
-        style={{
-          display: "none",
-          position: "relative",
-        }}
-      />
-      {/* Search history autocomplete dropdown */}
-      {showSearchHist &&
-        fltHistSearch.length > 0 &&
-        searchPos &&
-        createPortal(
-          <div
-            ref={searchPopRef}
-            role="listbox"
-            className="autocomplete-dropdown"
-            style={{
-              position: "fixed",
-              left: searchPos.left + "px",
-              top: searchPos.top + "px",
-              width: Math.max(searchPos.width, 300) + "px",
-            }}
-          >
-            {fltHistSearch.map((v, i) => (
-              <div
-                key={i}
-                className={`autocomplete-item ${searchHistHighlightIdx === i ? "highlighted" : ""}`}
-                onClick={() => {
-                  setSearch(v);
-                  addFilterHistory("search", v);
-                  setShowSearchHist(false);
-                  setSearchHistHighlightIdx(-1);
-                }}
-                onMouseDown={(e) => e.preventDefault()}
-                onMouseEnter={() => setSearchHistHighlightIdx(i)}
-                title={v}
-                role="option"
-                aria-selected={searchHistHighlightIdx === i}
-              >
-                <span>🕐</span>
-                {v}
-              </div>
-            ))}
-            <div className="autocomplete-hint">
-              <span>
-                <kbd>↑↓</kbd> {t("autocomplete.navigate")}
-              </span>
-              <span>
-                <kbd>Enter</kbd> {t("autocomplete.select")}
-              </span>
-              <span>
-                <kbd>Esc</kbd> {t("autocomplete.close")}
-              </span>
-            </div>
-          </div>,
-          document.body,
-        )}
       {/* Prev / Next match buttons */}
       <button
         id="btnPrevMatch"

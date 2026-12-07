@@ -927,9 +927,10 @@
     "regexDesc": "Regulärer Ausdruck"
   },
   "autocomplete": {
-    "navigate": "Navigation",
-    "select": "Auswählen",
-    "close": "Schließen"
+    "applyInput": "Eingabe übernehmen",
+    "applySuggestion": "Vorschlag übernehmen",
+    "clearSearch": "Suche leeren",
+    "close": "Verlauf schließen"
   },
   "activeFilters": {
     "removeFilter": "Filter entfernen",

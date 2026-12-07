@@ -69,7 +69,6 @@ import { useHttpPollErrors } from "../hooks/useHttpPolling";
 import {
   useThrottledValue,
   useFilterState,
-  useHistoryPopovers,
   useAlerts,
   useConfirmDialog,
   useToasts,
@@ -322,32 +321,7 @@ export default function App(): JSX.Element {
     setFiltersExpanded,
   } = filterState;
 
-  // History popovers - using extracted hook
-  const {
-    showSearchHist,
-    setShowSearchHist,
-    searchHistHighlightIdx,
-    setSearchHistHighlightIdx,
-    searchPos,
-    searchHistRef,
-    searchPopRef,
-    showLoggerHist,
-    setShowLoggerHist,
-    loggerPos,
-    loggerHistRef,
-    loggerPopRef,
-    showThreadHist,
-    setShowThreadHist,
-    threadPos,
-    threadHistRef,
-    threadPopRef,
-    showMessageHist,
-    setShowMessageHist,
-    messagePos,
-    messageHistRef,
-    messagePopRef,
-    searchInputRef,
-  } = useHistoryPopovers();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // re-render trigger for MDC filter changes
   const [dcVersion, setDcVersion] = useState<number>(0);
@@ -2528,17 +2502,7 @@ export default function App(): JSX.Element {
             showSearchOptions={showSearchOptions}
             setShowSearchOptions={setShowSearchOptions}
             fltHistSearch={fltHistSearch}
-            showSearchHist={showSearchHist}
-            setShowSearchHist={setShowSearchHist}
-            searchHistHighlightIdx={searchHistHighlightIdx}
-            setSearchHistHighlightIdx={setSearchHistHighlightIdx}
-            searchPos={searchPos}
-            searchHistRef={searchHistRef}
-            searchPopRef={searchPopRef}
             searchInputRef={searchInputRef}
-            setShowLoggerHist={setShowLoggerHist}
-            setShowThreadHist={setShowThreadHist}
-            setShowMessageHist={setShowMessageHist}
             addFilterHistory={addFilterHistory}
             visibleMatchPositions={visibleMatchPositions}
             selectedOneIdx={selectedOneIdx}
@@ -2585,18 +2549,6 @@ export default function App(): JSX.Element {
           fltHistLogger={fltHistLogger}
           fltHistThread={fltHistThread}
           fltHistMessage={fltHistMessage}
-          showLoggerHist={showLoggerHist}
-          showThreadHist={showThreadHist}
-          showMessageHist={showMessageHist}
-          loggerPos={loggerPos}
-          threadPos={threadPos}
-          messagePos={messagePos}
-          loggerHistRef={loggerHistRef}
-          threadHistRef={threadHistRef}
-          messageHistRef={messageHistRef}
-          loggerPopRef={loggerPopRef}
-          threadPopRef={threadPopRef}
-          messagePopRef={messagePopRef}
           onStdFiltersEnabledChange={setStdFiltersEnabled}
           onFilterChange={setFilter}
           onOnlyMarkedChange={(nv) => {
@@ -2606,18 +2558,6 @@ export default function App(): JSX.Element {
             } catch (err) {
               logger.error("Persisting onlyMarked setting failed:", err);
             }
-          }}
-          onShowLoggerHistChange={(show) => {
-            if (show) setShowSearchHist(false);
-            setShowLoggerHist(show);
-          }}
-          onShowThreadHistChange={(show) => {
-            if (show) setShowSearchHist(false);
-            setShowThreadHist(show);
-          }}
-          onShowMessageHistChange={(show) => {
-            if (show) setShowSearchHist(false);
-            setShowMessageHist(show);
           }}
           addFilterHistory={addFilterHistory}
           onShowDcDialog={() => setShowDcDialog(true)}
