@@ -53,6 +53,11 @@ export function useCommands(options: UseCommandsOptions): Command[] {
   const { t } = useI18n();
 
   const commands = useMemo<Command[]>(() => {
+    const minimumLevel = (level: "ERROR" | "WARN" | "INFO") => ({
+      label: t("commandPalette.commands.fromLevel", { level }),
+      description: t("commandPalette.commands.fromLevelDesc", { level }),
+      action: () => options.onSetLevelFilter(level),
+    });
     const cmds: Command[] = [
       // === FILE ===
       {
@@ -147,13 +152,8 @@ export function useCommands(options: UseCommandsOptions): Command[] {
       },
       {
         id: "filter-error",
-        label:
-          t("commandPalette.commands.filterError") || "Nur Errors anzeigen",
-        description:
-          t("commandPalette.commands.filterErrorDesc") ||
-          "Filter auf ERROR-Level setzen",
+        ...minimumLevel("ERROR"),
         category: "filter",
-        action: () => options.onSetLevelFilter("ERROR"),
         keywords: ["error", "fehler", "red", "rot"],
         icon: (
           <svg
@@ -172,13 +172,8 @@ export function useCommands(options: UseCommandsOptions): Command[] {
       },
       {
         id: "filter-warn",
-        label:
-          t("commandPalette.commands.filterWarn") || "Nur Warnings anzeigen",
-        description:
-          t("commandPalette.commands.filterWarnDesc") ||
-          "Filter auf WARN-Level setzen",
+        ...minimumLevel("WARN"),
         category: "filter",
-        action: () => options.onSetLevelFilter("WARN"),
         keywords: ["warn", "warning", "warnung", "yellow", "gelb"],
         icon: (
           <svg
@@ -197,12 +192,8 @@ export function useCommands(options: UseCommandsOptions): Command[] {
       },
       {
         id: "filter-info",
-        label: t("commandPalette.commands.filterInfo") || "Nur Info anzeigen",
-        description:
-          t("commandPalette.commands.filterInfoDesc") ||
-          "Filter auf INFO-Level setzen",
+        ...minimumLevel("INFO"),
         category: "filter",
-        action: () => options.onSetLevelFilter("INFO"),
         keywords: ["info", "information", "green", "grün"],
         icon: (
           <svg

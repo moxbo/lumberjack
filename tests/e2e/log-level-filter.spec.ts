@@ -1,6 +1,53 @@
 import { writeFile } from "node:fs/promises";
 import * as path from "node:path";
-import { test, expect } from "./electron-fixtures";
+import { test, expect, openLogFiles } from "./electron-fixtures";
+
+for (const locale of ["de", "en"] as const) {
+  test(`palette describes and applies a minimum severity (${locale})`, async ({
+    electronApp,
+    window: page,
+    testUserData,
+  }) => {
+    await page.addInitScript(
+      (lang) => localStorage.setItem("lumberjack-locale", lang),
+      locale,
+    );
+    await page.reload();
+    await expect(page.locator("#splash-screen")).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    const file = path.join(testUserData, "severity.ndjson");
+    await writeFile(
+      file,
+      ["INFO", "WARN", "ERROR", "FATAL"]
+        .map((level, i) =>
+          JSON.stringify({ timestamp: i + 1, level, message: level }),
+        )
+        .join("\n"),
+    );
+    await openLogFiles(electronApp, [file]);
+    await expect(page.locator("#countTotal")).toHaveText("4");
+    await page
+      .getByRole("button", {
+        name: locale === "de" ? "Weitere Aktionen" : "More actions",
+        exact: true,
+      })
+      .click();
+    const labels = page.locator(".command-palette-item-label");
+    const label = (level: string) =>
+      locale === "de" ? `Ab ${level} anzeigen` : `Show ${level} and above`;
+    for (const level of ["INFO", "WARN", "ERROR"])
+      await expect(labels.filter({ hasText: label(level) })).toHaveCount(1);
+    await labels.filter({ hasText: label("WARN") }).click();
+    await expect(page.locator(".row .col.lvl")).toHaveText([
+      "WARN",
+      "ERROR",
+      "FATAL",
+    ]);
+    await expect(page.locator(".filter-chip.level-warn")).toContainText(
+      locale === "de" ? "Mindestlevel" : "Min. level",
+    );
+  });
+}
 
 test("applies the level matrix and preserves it across appended imports and toggles", async ({
   electronApp,
