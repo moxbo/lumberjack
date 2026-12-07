@@ -221,11 +221,10 @@ export function useCommands(options: UseCommandsOptions): Command[] {
       },
       {
         id: "clear-filter",
-        label:
-          t("commandPalette.commands.clearFilter") || "Filter zurücksetzen",
+        label: t("toolbar.clearFilters") || "Filter und Suche zurücksetzen",
         description:
           t("commandPalette.commands.clearFilterDesc") ||
-          "Alle aktiven Filter entfernen",
+          "Alle Listenfilter und den Suchtext entfernen",
         category: "filter",
         shortcut: "⌘⌫",
         action: options.onClearFilters,

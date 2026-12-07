@@ -163,6 +163,9 @@ export function ActiveFilterChips({
               <button
                 className="chip-remove"
                 onClick={f.onRemove}
+                aria-label={t("activeFilters.removeNamed", {
+                  criterion: [f.label, f.value].filter(Boolean).join(": "),
+                })}
                 title={t("activeFilters.removeFilter")}
               >
                 ×
@@ -179,9 +182,9 @@ export function ActiveFilterChips({
             marginLeft: "4px",
           }}
           onClick={onClearAllFilters}
-          title={t("activeFilters.clearAllTooltip")}
+          title={t("toolbar.clearFilters")}
         >
-          {t("activeFilters.clearAll")}
+          {t("toolbar.clearFilters")}
         </button>
       )}
     </>

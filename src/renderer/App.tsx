@@ -1026,6 +1026,16 @@ export default function App(): JSX.Element {
   const countTotal = entries.length;
   const countFiltered = visibleEntryIds.length;
   const countSelected = selected.size;
+  const filterBarRef = useRef<HTMLDivElement>(null);
+
+  function editActiveFilters() {
+    setFiltersExpanded(true);
+    const bar = filterBarRef.current;
+    (
+      bar?.querySelector<HTMLButtonElement>(".chip-remove") ??
+      bar?.querySelector<HTMLButtonElement>(".filter-toggle-btn")
+    )?.focus();
+  }
 
   const clearAllFilters = useCallback(() => {
     cancelFiltering();
@@ -2131,18 +2141,7 @@ export default function App(): JSX.Element {
       setFilter((prev) => ({ ...prev, level }));
       setStdFiltersEnabled(true);
     },
-    onClearFilters: () => {
-      setFilter({
-        level: "",
-        logger: "",
-        thread: "",
-        service: "",
-        message: "",
-      });
-
-      setSearch("");
-      setOnlyMarked(false);
-    },
+    onClearFilters: clearAllFilters,
     onToggleMarked: () => setOnlyMarked((m) => !m),
     isOnlyMarked: onlyMarked,
     onFocusSearch: () => {
@@ -2549,7 +2548,7 @@ export default function App(): JSX.Element {
             t={t}
           />
         </WorkspaceToolbar>
-        <div className="workspace-filterbar">
+        <div className="workspace-filterbar" ref={filterBarRef}>
           {/* Filter Toggle Button */}
           <button
             className={`filter-toggle-btn ${filtersExpanded ? "expanded" : ""}`}
@@ -2910,6 +2909,7 @@ export default function App(): JSX.Element {
             ))}
           {countFiltered === 0 &&
             entries.length > 0 &&
+            filterIsActive &&
             !searchRunning &&
             !filterWorkerError && (
               <div className="list-empty">
@@ -2920,9 +2920,12 @@ export default function App(): JSX.Element {
                   <button
                     type="button"
                     className="btn-primary"
-                    onClick={clearAllFilters}
+                    onClick={editActiveFilters}
                   >
-                    ✕ {t("list.actionResetFilters")}
+                    {t("list.editFilters")}
+                  </button>
+                  <button type="button" onClick={clearAllFilters}>
+                    {t("toolbar.clearFilters")}
                   </button>
                 </div>
               </div>

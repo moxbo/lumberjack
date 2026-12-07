@@ -123,7 +123,7 @@
     "threadPlaceholder": "Thread contains…",
     "message": "Message",
     "messagePlaceholder": "Message filter: & = AND, | = OR, ! = NOT, \"phrase\"",
-    "clearFilters": "Clear Filters",
+    "clearFilters": "Reset filters and search",
     "dcFilter": "DC Filter…",
     "dcFilterTooltip": "Open Diagnostic Context Filter",
     "dcFilterActive": "DC {{count}} active",
@@ -177,7 +177,7 @@
     "actionElastic": "Elastic search…",
     "actionLoadDemo": "Load demo data",
     "actionCopyLogback": "Copy Logback snippet",
-    "actionResetFilters": "Reset all filters",
+    "editFilters": "Edit filters",
     "logbackCopied": "Logback snippet copied to clipboard",
     "demoLoaded": "Loaded {{count}} demo entries",
     "ariaLiveAppend": "{{count}} new entries ({{summary}})",
@@ -670,8 +670,7 @@
       "filterWarnDesc": "Set filter to WARN level",
       "filterInfo": "Show Info Only",
       "filterInfoDesc": "Set filter to INFO level",
-      "clearFilter": "Clear Filters",
-      "clearFilterDesc": "Remove all active filters",
+      "clearFilterDesc": "Remove all list filters and the search text",
       "toggleMarked": "Marked Only",
       "toggleMarkedDesc": "Show only marked entries",
       "openSettings": "Open Settings",
@@ -938,8 +937,7 @@
   },
   "activeFilters": {
     "removeFilter": "Remove filter",
-    "clearAll": "Clear all",
-    "clearAllTooltip": "Clear all filters",
+    "removeNamed": "Remove {{criterion}}",
     "marked": "Marked"
   },
   "filterStats": {

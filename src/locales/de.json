@@ -123,7 +123,7 @@
     "threadPlaceholder": "Thread enthält…",
     "message": "Message",
     "messagePlaceholder": "Message-Filter: & = UND, | = ODER, ! = NICHT, \"Phrase\"",
-    "clearFilters": "Filter leeren",
+    "clearFilters": "Filter und Suche zurücksetzen",
     "dcFilter": "DC-Filter…",
     "dcFilterTooltip": "Diagnostic Context Filter öffnen",
     "dcFilterActive": "DC {{count}} aktiv",
@@ -177,7 +177,7 @@
     "actionElastic": "Elastic-Suche…",
     "actionLoadDemo": "Demo-Daten laden",
     "actionCopyLogback": "Logback-Snippet kopieren",
-    "actionResetFilters": "Alle Filter zurücksetzen",
+    "editFilters": "Filter bearbeiten",
     "logbackCopied": "Logback-Snippet in die Zwischenablage kopiert",
     "demoLoaded": "{{count}} Demo-Einträge geladen",
     "ariaLiveAppend": "{{count}} neue Einträge ({{summary}})",
@@ -670,8 +670,7 @@
       "filterWarnDesc": "Filter auf WARN-Level setzen",
       "filterInfo": "Nur Info anzeigen",
       "filterInfoDesc": "Filter auf INFO-Level setzen",
-      "clearFilter": "Filter zurücksetzen",
-      "clearFilterDesc": "Alle aktiven Filter entfernen",
+      "clearFilterDesc": "Alle Listenfilter und den Suchtext entfernen",
       "toggleMarked": "Nur Markierte",
       "toggleMarkedDesc": "Nur markierte Einträge anzeigen",
       "openSettings": "Einstellungen öffnen",
@@ -938,8 +937,7 @@
   },
   "activeFilters": {
     "removeFilter": "Filter entfernen",
-    "clearAll": "✕ Alle",
-    "clearAllTooltip": "Alle Filter löschen",
+    "removeNamed": "{{criterion}} entfernen",
     "marked": "Markierte"
   },
   "filterStats": {
