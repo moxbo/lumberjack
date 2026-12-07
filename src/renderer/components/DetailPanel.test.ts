@@ -232,6 +232,49 @@ describe("DetailPanel inspector", () => {
     }
   });
 
+  it("falls back to Message for a stackless selection without reading its disk payload", () => {
+    const first = props();
+    click(find(render(first), "id", "inspector-test-tab-stacktrace"));
+    const noStack = props({
+      selectedEntry: {
+        _id: 8,
+        message: "no exception",
+        _payloadRef: "large-message",
+        _hasStack: false,
+      },
+    });
+    const tree = render(noStack);
+    expect(
+      find(tree, "id", "inspector-test-tab-stacktrace").props.disabled,
+    ).toBe(true);
+    expect(
+      find(tree, "id", "inspector-test-tab-message").props["aria-selected"],
+    ).toBe(true);
+    expect(text(tree)).toContain("inspector.noStacktrace");
+    expect(
+      find(render(first), "id", "inspector-test-tab-message").props[
+        "aria-selected"
+      ],
+    ).toBe(true);
+    expect(hooks.loadFull).not.toHaveBeenCalled();
+  });
+
+  it("keeps a retained stack selectable but reads it only when requested", async () => {
+    const options = props({
+      selectedEntry: { _id: 7, _hasStack: true, _payloadRef: "retained" },
+    });
+    hooks.loadFull.mockResolvedValueOnce({ stackTrace: "retained stack" });
+    const stack = find(render(options), "id", "inspector-test-tab-stacktrace");
+    expect(stack.props.disabled).not.toBe(true);
+    expect(hooks.loadFull).not.toHaveBeenCalled();
+    click(stack);
+    expect(text(render(options))).toContain("details.loading");
+    await Promise.resolve();
+    expect(text(find(render(options), "role", "tabpanel"))).toContain(
+      "retained stack",
+    );
+  });
+
   it("does not inspect raw payload until requested, then memoizes its bounded preview", () => {
     const read = vi.fn(() => "original payload");
     const raw = Object.defineProperty({}, "original", {

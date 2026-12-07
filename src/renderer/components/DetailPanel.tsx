@@ -160,7 +160,7 @@ export function DetailPanelComponent({
   const reportUnavailable = useRef(() => onError?.(t("inspector.unavailable")));
   reportUnavailable.current = () => onError?.(t("inspector.unavailable"));
   const id = useId();
-  const [tab, setTab] = useState<InspectorTab>("message");
+  const [requestedTab, setTab] = useState<InspectorTab>("message");
   const [rawEntry, setRawEntry] = useState<InspectorEntry | null>(null);
   const [fullMessageEntry, setFullMessageEntry] =
     useState<InspectorEntry | null>(null);
@@ -221,11 +221,12 @@ export function DetailPanelComponent({
   const needsOriginal = Boolean(
     selectedEntry?._payloadRef &&
     (showFullMessage ||
-      (tab === "stacktrace" &&
+      (requestedTab === "stacktrace" &&
         selectedEntry._hasStack === true &&
-        !selectedEntry.stackTrace) ||
-      (tab === "advanced" && showRaw) ||
-      (tab === "context" && selectedEntry._payloadMdcTruncated)),
+        !selectedEntry.stackTrace &&
+        !selectedEntry.stack_trace) ||
+      (requestedTab === "advanced" && showRaw) ||
+      (requestedTab === "context" && selectedEntry._payloadMdcTruncated)),
   );
   useEffect(() => {
     let cancelled = false;
@@ -262,6 +263,17 @@ export function DetailPanelComponent({
     fmt(selectedEntry?.stack_trace) ||
     selectedEntry?.stackTrace ||
     "";
+  const canOpenStack = Boolean(
+    effectiveStackTrace || selectedEntry?._hasStack || loadingHeavy,
+  );
+  const tab =
+    requestedTab === "stacktrace" && !canOpenStack ? "message" : requestedTab;
+  useEffect(() => {
+    if (selectedEntry && tab !== requestedTab) setTab(tab);
+  }, [selectedEntry, tab, requestedTab]);
+  const enabledTabs = canOpenStack
+    ? TABS
+    : TABS.filter((name) => name !== "stacktrace");
   const effectiveFullMessage =
     original?.value?.message ??
     heavy?.record?._fullMessage ??
@@ -459,29 +471,39 @@ export function DetailPanelComponent({
             role="tablist"
             aria-label={t("inspector.title")}
           >
-            {TABS.map((name, index) => (
+            {TABS.map((name) => (
               <button
                 type="button"
                 key={name}
                 id={`${id}-tab-${name}`}
                 role="tab"
+                disabled={name === "stacktrace" && !canOpenStack}
+                aria-describedby={
+                  name === "stacktrace" && !canOpenStack
+                    ? `${id}-stack-hint`
+                    : undefined
+                }
                 aria-selected={tab === name}
                 aria-controls={`${id}-panel-${name}`}
                 tabIndex={tab === name ? 0 : -1}
                 onClick={() => setTab(name)}
                 onKeyDown={(event) => {
+                  const index = enabledTabs.indexOf(name);
                   let next: number;
                   if (event.key === "ArrowRight")
-                    next = (index + 1) % TABS.length;
+                    next = (index + 1) % enabledTabs.length;
                   else if (event.key === "ArrowLeft")
-                    next = (index + TABS.length - 1) % TABS.length;
+                    next =
+                      (index + enabledTabs.length - 1) % enabledTabs.length;
                   else if (event.key === "Home") next = 0;
-                  else if (event.key === "End") next = TABS.length - 1;
+                  else if (event.key === "End") next = enabledTabs.length - 1;
                   else return;
                   event.preventDefault();
-                  setTab(TABS[next]!);
+                  setTab(enabledTabs[next]!);
                   event.currentTarget.parentElement
-                    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                    ?.querySelectorAll<HTMLButtonElement>(
+                      '[role="tab"]:not(:disabled)',
+                    )
                     [next]?.focus();
                 }}
               >
@@ -494,6 +516,15 @@ export function DetailPanelComponent({
               </button>
             ))}
           </div>
+          {!canOpenStack && (
+            <small id={`${id}-stack-hint`} className="inspector-stack-hint">
+              {t(
+                offloaded && !heavy?.record
+                  ? "inspector.unavailable"
+                  : "inspector.noStacktrace",
+              )}
+            </small>
+          )}
           {copyStatus?.entry === selectedEntry && (
             <div
               className="inspector-notice"

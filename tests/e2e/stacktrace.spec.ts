@@ -1,9 +1,50 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { test, expect } from "./electron-fixtures";
+import { test, expect, openLogFiles } from "./electron-fixtures";
 
 test.describe("Stacktrace details", () => {
+  test("skips an unavailable stack and keeps focus in the list on selection change", async ({
+    electronApp,
+    window,
+    testUserData,
+  }) => {
+    const file = path.join(testUserData, "inspector.ndjson");
+    fs.writeFileSync(
+      file,
+      [
+        {
+          timestamp: "2026-07-24T10:00:00Z",
+          message: "with stack",
+          stack_trace: "Error: boom",
+        },
+        { timestamp: "2026-07-24T10:00:01Z", message: "plain log" },
+      ]
+        .map((entry) => JSON.stringify(entry))
+        .join("\n"),
+    );
+    await openLogFiles(electronApp, [file]);
+    await window.locator(".row", { hasText: "with stack" }).click();
+    const stack = window.getByRole("tab", { name: "Stacktrace", exact: true });
+    await stack.click();
+    await expect(window.getByRole("tabpanel")).toContainText("Error: boom");
+    await window.locator(".row", { hasText: "plain log" }).click();
+    await expect(stack).toBeDisabled();
+    await expect(window.getByRole("tabpanel")).toContainText("plain log");
+    await expect(window.locator(".list")).toBeFocused();
+    const message = window.getByRole("tab", { name: /^(Nachricht|Message)$/ });
+    await message.press("ArrowRight");
+    await expect(
+      window.getByRole("tab", { name: /Kontext|Context/ }),
+    ).toBeFocused();
+    await window.keyboard.press("Home");
+    await expect(message).toBeFocused();
+    await window.keyboard.press("End");
+    await expect(
+      window.getByRole("tab", { name: /Erweitert|Advanced/ }),
+    ).toBeFocused();
+  });
+
   test("shows an offloaded stacktrace for the selected entry", async ({
     electronApp,
     window,

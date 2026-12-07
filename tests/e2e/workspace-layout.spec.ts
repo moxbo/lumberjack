@@ -25,6 +25,7 @@ for (const theme of ["light", "dark"] as const) {
         level: "ERROR",
         logger: "orders.PaymentGateway",
         message: "Marked entry",
+        stackTrace: "Error: marked fixture",
         mdc: { requestId: "request-42" },
       }),
     );

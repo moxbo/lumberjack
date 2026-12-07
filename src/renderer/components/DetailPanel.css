@@ -131,6 +131,11 @@
   font-size: 10px;
 }
 
+.inspector .inspector-stack-hint {
+  padding: 3px 20px 0;
+  color: var(--inspector-muted);
+}
+
 .inspector .inspector-body {
   flex: 1 1 auto;
   min-height: 0;
