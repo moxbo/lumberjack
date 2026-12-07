@@ -4,9 +4,9 @@ description: "Priorisierte, einzeln beauftragbare Verbesserungen für Lumberjack
 
 # Lumberjack: Umsetzungsplan für Copilot
 
-**Arbeitsstand (04.12.2026):** **K1–K3, Q1–Q2, R1–R4, B1 und M1** sind umgesetzt. Der Zeitraum der Elasticsearch-Suche wird nur an den Server geschickt, nicht mehr als lokaler Listenfilter angewendet. Die optionalen Rust-Versuche und Funktionen sind offen.
+**Arbeitsstand (07.12.2026):** **K1–K3, Q1–Q2, R1–R4, B1, M1 und UX1–UX6** sind umgesetzt. Der Zeitraum der Elasticsearch-Suche bleibt auf die Serverabfrage beschränkt. Die optionalen Rust-Versuche und Funktionen sind weiterhin offen.
 
-**Auftrag für Copilot:** Bearbeite genau die angegebene Paket-ID. Ist keine ID angegeben, beginne mit dem ersten noch offenen Paket. Prüfe den Befund am aktuellen Stand. Schreibe bei einem Fehler zuerst den Regressionstest; sichere bei einem Refactoring zuerst das bestehende Verhalten ab. Pro Paket ein reviewbarer PR. Nenne zum Schluss das erreichte Abnahmekriterium und offene Grenzen. Ist das Problem bereits gelöst, belege das, statt nochmals umzubauen.
+**Auftrag für Copilot:** Bearbeite genau die angegebene Paket-ID. Ist keine ID angegeben, beginne mit dem ersten noch offenen Paket. Prüfe den Befund am aktuellen Stand. Schreibe bei einem Fehler zuerst den Regressionstest; sichere bei einem Refactoring zuerst das bestehende Verhalten ab. Bei jeder UI-Änderung prüfen: Ist klar, worauf eine Aktion wirkt? Ist sie nur mit gültigem Ziel ausführbar? Bleibt sie ohne Rechtsklick auffindbar und bedienbar? Pro Paket ein reviewbarer PR. Nenne zum Schluss das erreichte Abnahmekriterium und offene Grenzen. Ist das Problem bereits gelöst, belege das, statt nochmals umzubauen.
 
 ## Grundlage der Empfehlungen
 
@@ -67,6 +67,34 @@ Ein weiterer kleiner, rein mechanischer PR ist sinnvoll, **wenn der Einstiegspun
 | 500.000 / nur ERROR (1 von 1.000) | 30,8 → 8,8 | 0 → 0 | 339,9 → 298,2 | 60,0 → 0 |
 
 Die kleine, stark gefilterte Ansicht zeigte beim Öffnen keinen Gewinn. Die 500.000er-Vollansicht erzeugt weiterhin Long Tasks. Dies sind lokale Vergleichswerte, kein CI-Zeitlimit.
+
+## Bedienbarkeit im Log-Arbeitsplatz
+
+Die folgenden Pakete sind umgesetzt. Die Bedienwege sind im [Benutzerleitfaden](../../docs/user/START_HERE.md#arbeitsbereich-und-details) beschrieben.
+
+### UX6 · Enter übernimmt die eigene Eingabe, nicht den ersten Verlaufsvorschlag
+
+**Umgesetzt:** [Suche und Textfilter teilen eine Verlaufseingabe](../../src/renderer/components/HistoryInput.tsx). Hover wählt nichts aus; Pfeiltaste + Enter oder Klick übernimmt genau einen Vorschlag. Tippen und Einfügen verwerfen die Vormerkung. Escape schließt die offene Liste, ohne die Eingabe zu löschen. Die [vier Electron-Fälle](../../tests/e2e/history-inputs.spec.ts) prüfen Eingabewert **und** die tatsächlichen Suchtreffer bzw. gefilterten Zeilen.
+
+### UX1 · „Stacktrace“ nur bei vorhandenem Stacktrace anwählen
+
+**Umgesetzt:** Der [Inspektor](../../src/renderer/components/DetailPanel.tsx) deaktiviert den Tab mit sichtbarem Hinweis und überspringt ihn bei der Tastaturnavigation. Beim Wechsel zu einer Zeile ohne Stacktrace erscheint „Nachricht“, der Listenfokus bleibt erhalten. Ein ausgelagerter Stacktrace bleibt über `_hasStack` erreichbar, ohne vorab das Original zu laden ([Desktop-Test](../../tests/e2e/stacktrace.spec.ts)).
+
+### UX2 · Eintragsaktionen auch ohne Rechtsklick erreichen
+
+**Umgesetzt:** Rechtsklick, ⋯ neben der Auswahl und `Shift+F10`/Kontextmenütaste öffnen [dasselbe Menü](../../src/renderer/components/ContextMenu.tsx). Pfeiltasten, Home/End und Enter bedienen die Aktionen; Escape gibt den Fokus zurück. Farben sind in DE/EN benannt; das Menü bleibt im Fenster ([Desktop-Test](../../tests/e2e/entry-actions.spec.ts)).
+
+### UX3 · Im Kontextmenü zwischen „dieser Eintrag“ und „Auswahl“ unterscheiden
+
+**Umgesetzt:** [Eintragsaktionen](../../src/hooks/useContextMenuActions.ts) erhalten die Mehrfachauswahl beim Rechtsklick auf ein Mitglied und benennen ihre Größe. Logger- und Threadfilter stehen nur für einen belegten Einzelwert bereit. Entfernen ist nur bei einer Markierung aktiv, auch importierte Farben lassen sich entfernen. Eine unklare Trace-ID wird erst auf Wunsch geprüft; „Weitere Farbe…“ bündelt die seltenen Farboptionen. Der Export bleibt eine Aktion der gesamten sichtbaren Ansicht.
+
+### UX4 · Bei null Filtertreffern gezielt ein Kriterium lockern
+
+**Umgesetzt:** „Filter bearbeiten“ führt von der leeren Trefferliste zu den [einzeln benannten Filterchips](../../src/renderer/components/ActiveFilterChips.tsx). Nur der ausdrücklich benannte Gesamtreset verwirft auch die Suche. Der [Desktop-Test](../../tests/e2e/empty-filter-recovery.spec.ts) entfernt einen falschen Logger, behält Mindestlevel und Suchtext und unterscheidet eine erfolglose Treffer-Navigation von einer leeren Liste.
+
+### UX5 · Mindestlevel in Filterleiste und Befehlspalette gleich benennen
+
+**Umgesetzt:** Die [Befehlspalette](../../src/hooks/useCommands.tsx) benennt INFO, WARN und ERROR als Schwellen. „Ab WARN anzeigen“ bzw. „Show WARN and above“ lässt WARN, ERROR und FATAL sichtbar, ohne die Filterlogik zu ändern ([DE/EN-Desktop-Test](../../tests/e2e/log-level-filter.spec.ts)).
 
 ## Architekturentscheidung: Rust
 

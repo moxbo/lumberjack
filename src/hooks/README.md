@@ -37,6 +37,9 @@ and dialogs in `App.tsx`.
 - `useSettings` owns loading, editing and saving application settings.
   App-specific state such as filter histories and marks is restored through
   its integration callbacks rather than a second settings loader.
+- `useEntryManagement` restores imported and legacy colors into the editable
+  `marksMap` after persistence. Do not bake those colors into immutable row
+  projections: removing a mark must also remove it from filters and exports.
 - `useFilterState`, `useElasticQueryDialog` and `useElasticSearch` own filter,
   history and Elasticsearch interactions.
 - `useLogImport` owns dialog, path-drop and raw-drop imports. It captures the

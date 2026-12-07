@@ -46,6 +46,14 @@ Weitere Aktionen erreichst du über die Schaltfläche mit den drei Punkten.
 Aktive Filter erscheinen darunter als einzeln entfernbare Chips; die Zähler
 zeigen weiterhin Gesamtmenge, gefilterte und ausgewählte Einträge.
 
+Für **Eintragsaktionen** gibt es ein eigenes ⋯ neben der Anzahl ausgewählter
+Einträge. Rechtsklick auf eine Zeile, `Umschalt+F10` oder die Kontextmenütaste
+bei fokussierter Liste öffnen dasselbe Menü. Mit ↑/↓ und Enter wählst du eine
+Aktion, mit Esc schließt du das Menü. Ein Rechtsklick **innerhalb** der Auswahl
+behält alle ausgewählten Zeilen für Kopieren und Markieren; ein Rechtsklick
+**außerhalb** wirkt nur auf die angeklickte Zeile. Bei genau einer Zeile kannst
+du direkt nach ihrem Logger oder Thread filtern, sofern das Feld belegt ist.
+
 Mit den beiden Layout-Schaltflächen stehen die Details **unten** oder **rechts**.
 Die Wahl wird unabhängig vom Hell-/Dunkelmodus gespeichert. Bei schmalen Fenstern
 erscheinen die Details automatisch unten; beim Verbreitern kehrt das gewählte
@@ -53,6 +61,8 @@ Layout zurück. Ziehe die Trennlinie zum Vergrößern oder fokussiere sie mit Ta
 und verwende die Pfeiltasten.
 
 Die Detailansicht bietet **Nachricht**, **Stacktrace** und **Kontext**.
+Ohne Stacktrace bleibt der Tab sichtbar, ist aber nicht auswählbar. Ein
+ausgelagerter Stacktrace lässt sich wie gewohnt öffnen und wird bei Bedarf geladen.
 Unter **Erweitert** kannst du bei Bedarf den standardmäßig eingeklappten Bereich
 **Rohdaten** öffnen. Die Vorschau zeigt gespeicherte Quelldaten oder die verfügbaren
 Eintragsfelder und ist bei sehr großen Einträgen begrenzt; für vollständige Daten
@@ -78,6 +88,19 @@ bestehenden Liste; sie ist kein zusätzlicher Nachrichtenfilter. Ein neuer
 Suchbegriff lässt die gefilterte Liste und deren Zähler stehen, während neue
 Treffer ermittelt werden. Eine bereits abgeschlossene
 Filterung wird bei unveränderten Filtern und Daten wiederverwendet.
+
+In der **Suche** und den Filtern **Logger**, **Thread** und **Nachricht** gilt:
+Enter übernimmt den getippten Text, auch wenn der Mauszeiger über einem
+Verlaufsvorschlag steht. Einen Vorschlag übernimmst du per Klick oder mit ↑/↓
+und Enter. Weitertippen oder Einfügen hebt die Vormerkung auf. Esc schließt
+die offene Vorschlagsliste, ohne den Entwurf zu löschen. Ein weiteres Enter
+in der unverändert bestätigten Suche springt zum nächsten Treffer.
+
+Zeigen die Listenfilter keine Einträge, führt **Filter bearbeiten** zu den
+einzelnen Kriterien. Entfernst du dort nur den Logger, bleiben etwa Mindestlevel
+und Suchtext erhalten. **Filter und Suche zurücksetzen** löscht dagegen alle
+Kriterien und den Suchtext. **Ab WARN anzeigen** in der Befehlspalette meint
+dasselbe Mindestlevel wie in der Filterleiste: WARN, ERROR und FATAL.
 
 Ein neuer Volltextsuchbegriff muss weiterhin die relevanten Nachrichten prüfen;
 ein Volltextindex wird nicht aufgebaut.
