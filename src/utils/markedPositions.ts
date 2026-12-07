@@ -64,17 +64,17 @@ export function resolveMarkedPositionsById(
   visualPositionById: IdPositions,
   limit = 100_000,
 ): number[] {
-  const positions: number[] = [];
+  // A restored legacy color and its canonical signature can refer to the same entry.
+  const positions = new Set<number>();
   for (const signature of Object.keys(marksMap)) {
     const ids = getIdsBySignature(signature);
     if (ids === undefined) continue;
     const append = (id: number): void => {
       const visualIndex = visualPositionById.get(id);
-      if (visualIndex >= 0 && visualIndex < limit) positions.push(visualIndex);
+      if (visualIndex >= 0 && visualIndex < limit) positions.add(visualIndex);
     };
     if (typeof ids === "number") append(ids);
     else for (const id of ids) append(id);
   }
-  positions.sort((a, b) => a - b);
-  return positions;
+  return Array.from(positions).sort((a, b) => a - b);
 }

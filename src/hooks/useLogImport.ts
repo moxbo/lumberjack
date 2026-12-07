@@ -23,7 +23,7 @@ interface ImportTarget {
     },
   ) => Promise<number>;
   finishStreamedImport: (generation: number) => Promise<void>;
-  onEntriesPersisted: (entries: LogEntry[]) => void;
+  onEntriesPersisted?: (entries: LogEntry[]) => void;
 }
 
 interface ImportOperation extends ImportTarget {
@@ -97,7 +97,7 @@ function receiveStream(sessionId: string, op: ImportOperation): Promise<void> {
         });
         if (!canContinue()) return;
         processedEntries += entries.length;
-        op.onEntriesPersisted(entries);
+        op.onEntriesPersisted?.(entries);
       }
       if (chunk.done && fileIndex === totalFiles - 1) {
         await op.finishStreamedImport(op.generation);
@@ -220,7 +220,7 @@ export function useLogImport(options: UseLogImportOptions) {
         if (isCurrent()) throw error;
         return; // Clearing the repository rejects its outstanding writes.
       }
-      if (isCurrent()) options.onEntriesPersisted(entries);
+      if (isCurrent()) options.onEntriesPersisted?.(entries);
     } finally {
       if (operations.current.delete(controller)) publish();
     }

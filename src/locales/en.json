@@ -229,6 +229,12 @@
   },
   "contextMenu": {
     "entryActions": "Entry actions",
+    "oneEntry": "This entry",
+    "selection": "Selection: {{count}} entries",
+    "filterLogger": "Filter by logger “{{value}}”",
+    "filterThread": "Filter by thread “{{value}}”",
+    "moreColors": "More colors…",
+    "noTraceId": "The selection contains no filterable trace ID.",
     "markWith": "Mark with {{color}}",
     "colors": {
       "#F59E0B": "Amber",

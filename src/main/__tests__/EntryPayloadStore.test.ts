@@ -65,6 +65,20 @@ describe("EntryPayloadStore", () => {
     expect(keys).toEqual(originals.map(compactEntrySignature));
   });
 
+  it("keeps a late trace ID filterable in a truncated context preview", async () => {
+    const mdc = Object.fromEntries(
+      Array.from({ length: 300 }, (_, i) => [`key${i}`, "value"]),
+    );
+    const entry = toEntry(
+      { message: "x".repeat(300_000), mdc: { ...mdc, trace_id: "trace42" } },
+      "",
+      "trace.log",
+    );
+    const preview = await store.retain(new Owner(), entry);
+    expect(preview._payloadMdcTruncated).toBe(true);
+    expect(preview.mdc?.TraceID).toBe("trace42");
+  });
+
   it("stores originals exceeding the queue budget losslessly and queues only their previews", async () => {
     const owner = new Owner();
     const message =

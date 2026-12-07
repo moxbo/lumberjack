@@ -2,7 +2,7 @@
  * Context Menu Component for log entries
  */
 import type { RefObject } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE_MARK_COLORS } from "../../constants";
 import { useI18n } from "../../utils/i18n";
 
@@ -12,6 +12,13 @@ interface ContextMenuProps {
   y: number;
   ctxRef: RefObject<HTMLDivElement | null>;
   onClose: () => void;
+  selectionCount: number;
+  canRemoveMark: boolean;
+  canAdoptTraceIds: boolean;
+  logger?: string | null;
+  thread?: string | null;
+  onFilterByLogger: (value: string) => void;
+  onFilterByThread: (value: string) => void;
   palette: string[];
   pickerColor: string;
   onPickerColorChange: (color: string) => void;
@@ -30,6 +37,13 @@ function EntryActions({
   y,
   ctxRef,
   onClose,
+  selectionCount,
+  canRemoveMark,
+  canAdoptTraceIds,
+  logger,
+  thread,
+  onFilterByLogger,
+  onFilterByThread,
   palette,
   pickerColor,
   onPickerColorChange,
@@ -40,6 +54,7 @@ function EntryActions({
 }: Omit<ContextMenuProps, "open">) {
   const { t } = useI18n();
   const colorInput = useRef<HTMLInputElement>(null);
+  const [moreColors, setMoreColors] = useState(false);
 
   useLayoutEffect(() => {
     const menu = ctxRef.current;
@@ -69,6 +84,7 @@ function EntryActions({
       className="context-menu"
       role="menu"
       aria-label={t("contextMenu.entryActions")}
+      aria-describedby="entry-actions-target"
       onKeyDown={(event) => {
         if (event.key === "Escape" || event.key === "Tab") {
           if (event.key === "Escape") event.preventDefault();
@@ -105,6 +121,11 @@ function EntryActions({
         items[next]?.focus();
       }}
     >
+      <div id="entry-actions-target" className="menu-target">
+        {selectionCount === 1
+          ? t("contextMenu.oneEntry")
+          : t("contextMenu.selection", { count: selectionCount })}
+      </div>
       <button {...item} className="item" onClick={onCopyTsMsg}>
         {t("contextMenu.copyTsMsg")}
       </button>
@@ -128,44 +149,85 @@ function EntryActions({
           );
         })}
       </div>
-      <button {...item} className="item" onClick={() => onApplyMark(undefined)}>
+      <button
+        {...item}
+        className="item"
+        disabled={!canRemoveMark}
+        onClick={() => onApplyMark(undefined)}
+      >
         {t("contextMenu.removeMark")}
       </button>
-      <div className="custom-color">
-        <input
-          ref={colorInput}
-          type="color"
-          hidden
-          value={pickerColor}
-          onInput={(e) => onPickerColorChange(e.currentTarget.value)}
-        />
-        <button
-          {...item}
-          title={t("contextMenu.color")}
-          aria-label={t("contextMenu.color")}
-          onClick={() => colorInput.current?.click()}
-          className="swatch"
-          style={{ background: pickerColor }}
-        />
-        <button
-          {...item}
-          onClick={() => onApplyMark(pickerColor)}
-          title={t("contextMenu.applyColorTooltip")}
-        >
-          {t("contextMenu.apply")}
-        </button>
-        <button
-          {...item}
-          onClick={() => onAddCustomColor(pickerColor)}
-          title={t("contextMenu.addColorTooltip")}
-        >
-          {t("contextMenu.add")}
-        </button>
-      </div>
-      <div className="sep" />
-      <button {...item} className="item" onClick={onAdoptTraceIds}>
-        {t("contextMenu.adoptTraceIds")}
+      <button
+        {...item}
+        className="item"
+        aria-expanded={moreColors}
+        onClick={() => setMoreColors(!moreColors)}
+      >
+        {t("contextMenu.moreColors")}
       </button>
+      {moreColors && (
+        <div className="custom-color">
+          <input
+            ref={colorInput}
+            type="color"
+            hidden
+            value={pickerColor}
+            onInput={(e) => onPickerColorChange(e.currentTarget.value)}
+          />
+          <button
+            {...item}
+            title={t("contextMenu.color")}
+            aria-label={t("contextMenu.color")}
+            onClick={() => colorInput.current?.click()}
+            className="swatch"
+            style={{ background: pickerColor }}
+          />
+          <button
+            {...item}
+            onClick={() => onApplyMark(pickerColor)}
+            title={t("contextMenu.applyColorTooltip")}
+          >
+            {t("contextMenu.apply")}
+          </button>
+          <button
+            {...item}
+            onClick={() => onAddCustomColor(pickerColor)}
+            title={t("contextMenu.addColorTooltip")}
+          >
+            {t("contextMenu.add")}
+          </button>
+        </div>
+      )}
+      {(logger || thread || canAdoptTraceIds) && <div className="sep" />}
+      {logger?.trim() && (
+        <button
+          {...item}
+          className="item"
+          onClick={() => {
+            onClose();
+            onFilterByLogger(logger);
+          }}
+        >
+          {t("contextMenu.filterLogger", { value: logger })}
+        </button>
+      )}
+      {thread?.trim() && (
+        <button
+          {...item}
+          className="item"
+          onClick={() => {
+            onClose();
+            onFilterByThread(thread);
+          }}
+        >
+          {t("contextMenu.filterThread", { value: thread })}
+        </button>
+      )}
+      {canAdoptTraceIds && (
+        <button {...item} className="item" onClick={onAdoptTraceIds}>
+          {t("contextMenu.adoptTraceIds")}
+        </button>
+      )}
     </div>
   );
 }

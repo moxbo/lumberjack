@@ -229,6 +229,12 @@
   },
   "contextMenu": {
     "entryActions": "Eintragsaktionen",
+    "oneEntry": "Dieser Eintrag",
+    "selection": "Auswahl: {{count}} Einträge",
+    "filterLogger": "Nach Logger „{{value}}“ filtern",
+    "filterThread": "Nach Thread „{{value}}“ filtern",
+    "moreColors": "Weitere Farbe…",
+    "noTraceId": "Die Auswahl enthält keine filterbare Trace-ID.",
     "markWith": "Mit {{color}} markieren",
     "colors": {
       "#F59E0B": "Bernstein",

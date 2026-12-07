@@ -24,17 +24,20 @@ import { patchSettingsQuiet } from "../utils/typedApi";
 import { fmtTimestamp } from "../utils/format";
 import { DiagnosticContextFilter } from "../store/dcFilter";
 import type { PagedEntryMetadata } from "./useEntryManagement";
-import type { ReadonlySequence } from "../utils/metadataSnapshot";
+import { compareByTimestampId } from "../utils/sort";
+import { findTraceId } from "../utils/mdc";
 import type { PagedLogRepository } from "../store/paged/PagedLogRepository";
 import type { PagedTimestamp } from "../store/paged/types";
 import { pagedLogRepository } from "../store/paged/session";
 import logger from "../utils/logger";
 import { loadFullEntry } from "../utils/entryPayload";
 
-type PayloadRepository = Pick<PagedLogRepository, "getPayloads">;
+type PayloadRepository = Pick<
+  PagedLogRepository,
+  "getPayloads" | "databaseName"
+>;
 
 export interface UseContextMenuActionsOptions {
-  entries: ReadonlySequence<PagedEntryMetadata>;
   selected: Set<number>;
   setSelected: (fn: (prev: Set<number>) => Set<number>) => void;
   marksMap: Record<string, string>;
@@ -43,7 +46,7 @@ export interface UseContextMenuActionsOptions {
   showAlert: (msg: string) => void;
   t: (key: string) => string;
   repository?: PayloadRepository;
-  getMetadata?: (id: number) => PagedEntryMetadata | undefined;
+  getMetadata: (id: number) => PagedEntryMetadata | undefined;
 }
 
 export interface UseContextMenuActionsReturn {
@@ -53,6 +56,9 @@ export interface UseContextMenuActionsReturn {
   openContextMenu: (ev: MouseEvent, id: number) => void;
   openSelectionMenu: (trigger: HTMLElement) => void;
   closeContextMenu: (restoreFocus?: boolean) => void;
+  singleEntry?: PagedEntryMetadata;
+  canRemoveMark: boolean;
+  canAdoptTraceIds: boolean;
 
   // Color palette
   customColors: string[];
@@ -76,7 +82,6 @@ export function useContextMenuActions(
   options: UseContextMenuActionsOptions,
 ): UseContextMenuActionsReturn {
   const {
-    entries,
     selected,
     setSelected,
     marksMap,
@@ -102,14 +107,14 @@ export function useContextMenuActions(
     () => [...BASE_MARK_COLORS, ...customColors],
     [customColors],
   );
-  const selectedIdsInVisualOrder = useMemo(
+  const targets = useMemo(
     () =>
-      selected.size <= 1
-        ? Array.from(selected)
-        : entries
-            .filter((entry) => selected.has(entry._id))
-            .map((entry) => entry._id),
-    [entries, selected],
+      ctxMenu.open
+        ? Array.from(selected, getMetadata).filter(
+            (entry): entry is PagedEntryMetadata => entry !== undefined,
+          )
+        : [],
+    [ctxMenu.open, selected, getMetadata],
   );
 
   const addCustomColor = useCallback((c: string): void => {
@@ -183,19 +188,13 @@ export function useContextMenuActions(
 
   const applyMarkColor = useCallback(
     (color?: string): void => {
-      if (!entries.length) {
-        closeContextMenu();
-        return;
-      }
       const newMap: Record<string, string> = { ...marksMap };
-      for (const id of selected) {
-        const metadata =
-          getMetadata?.(id) ?? entries.find((entry) => entry._id === id);
-        if (!metadata) continue;
+      for (const metadata of targets) {
         if (color) {
           newMap[metadata.signature] = color;
         } else {
           delete newMap[metadata.signature];
+          if (metadata.legacyMarkKey) delete newMap[metadata.legacyMarkKey];
         }
       }
       setMarksMap(newMap);
@@ -206,57 +205,57 @@ export function useContextMenuActions(
       }
       closeContextMenu();
     },
-    [entries, selected, getMetadata, marksMap, setMarksMap, closeContextMenu],
+    [targets, marksMap, setMarksMap, closeContextMenu],
   );
 
   const adoptTraceIds = useCallback((): void => {
+    const dataset = repository.databaseName;
+    closeContextMenu();
     void (async () => {
       try {
-        const variants = [
-          "TraceID",
-          "traceId",
-          "trace_id",
-          "trace.id",
-          "trace-id",
-          "x-trace-id",
-          "x_trace_id",
-          "x.trace.id",
-          "trace",
-        ];
-        const added = new Set<string>();
-        for (
-          let start = 0;
-          start < selectedIdsInVisualOrder.length;
-          start += 256
-        ) {
-          const ids = selectedIdsInVisualOrder.slice(start, start + 256);
-          const payloads = await repository.getPayloads(ids);
-          for (const id of ids) {
-            const m = payloads.get(id)?.mdc;
-            if (!m || typeof m !== "object") continue;
-            for (const k of variants) {
-              if (Object.prototype.hasOwnProperty.call(m, k)) {
-                const v = String((m as Record<string, unknown>)[k] ?? "");
-                if (v && !added.has(v)) {
-                  DiagnosticContextFilter.addMdcEntry("TraceID", v);
-                  added.add(v);
-                }
-              }
-            }
+        const ids = new Set<string>();
+        const unknown: number[] = [];
+        for (const entry of targets) {
+          if (entry.traceId) ids.add(entry.traceId);
+          else if (entry.traceId === undefined) unknown.push(entry._id);
+        }
+        for (let start = 0; start < unknown.length; start += 256) {
+          const previews = await repository.getPayloads(
+            unknown.slice(start, start + 256),
+          );
+          for (const preview of previews.values()) {
+            const full = preview._payloadMdcTruncated
+              ? await loadFullEntry(preview)
+              : preview;
+            const id =
+              full.mdc && typeof full.mdc === "object"
+                ? findTraceId(full.mdc as Record<string, unknown>)
+                : null;
+            if (id) ids.add(id);
           }
         }
-        if (added.size) DiagnosticContextFilter.setEnabled(true);
+        if (repository.databaseName !== dataset) return;
+        if (!ids.size) {
+          showAlert(t("contextMenu.noTraceId"));
+          return;
+        }
+        for (const id of ids)
+          DiagnosticContextFilter.addMdcEntry("TraceID", id);
+        DiagnosticContextFilter.setEnabled(true);
       } catch (e) {
         logger.warn("adoptTraceIds failed:", e);
         showAlert(e instanceof Error ? e.message : String(e));
-      } finally {
-        closeContextMenu();
       }
     })();
-  }, [repository, selectedIdsInVisualOrder, showAlert, closeContextMenu]);
+  }, [repository, targets, showAlert, t, closeContextMenu]);
 
   const copyTsMsg = useCallback(async (): Promise<void> => {
+    closeContextMenu();
     try {
+      const selectedIdsInVisualOrder = targets
+        .slice()
+        .sort(compareByTimestampId)
+        .map((entry) => entry._id);
       const lines: string[] = [];
       for (
         let start = 0;
@@ -292,10 +291,8 @@ export function useContextMenuActions(
     } catch (e) {
       logger.error("Failed to copy to clipboard:", e);
       showAlert(t("errors.copyFailed"));
-    } finally {
-      closeContextMenu();
     }
-  }, [repository, selectedIdsInVisualOrder, showAlert, t, closeContextMenu]);
+  }, [repository, targets, showAlert, t, closeContextMenu]);
 
   return {
     ctxMenu,
@@ -303,6 +300,11 @@ export function useContextMenuActions(
     openContextMenu,
     openSelectionMenu,
     closeContextMenu,
+    singleEntry: targets.length === 1 ? targets[0] : undefined,
+    canRemoveMark: targets.some((entry) => Boolean(marksMap[entry.signature])),
+    canAdoptTraceIds: targets.some(
+      (entry) => entry.traceId === undefined || Boolean(entry.traceId),
+    ),
     customColors,
     setCustomColors,
     pickerColor,

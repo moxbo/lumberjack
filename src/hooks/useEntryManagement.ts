@@ -48,6 +48,7 @@ import {
 
 interface UseEntryManagementOptions {
   marksMap: Record<string, string>;
+  onRestoreMarks: (marks: Record<string, string>) => void;
   projectionBridgeRef?: { current: ProjectionBridge | null };
   ingestionLimits?: Partial<IngestionLimits>;
   liveEntryLimit?: number;
@@ -69,6 +70,7 @@ export interface PagedEntryMetadata {
   logger?: string | null;
   traceId?: string | null;
   _mark?: string;
+  legacyMarkKey?: string;
   thread?: string | null;
   message?: string;
   mdc?: Record<string, unknown> | null;
@@ -82,6 +84,7 @@ export function getMetadataPublishDelay(entryCount: number): number {
 
 export function useEntryManagement({
   marksMap,
+  onRestoreMarks,
   projectionBridgeRef: externalBridgeRef,
   ingestionLimits,
   liveEntryLimit = DEFAULT_LIVE_ENTRY_LIMIT,
@@ -114,6 +117,8 @@ export function useEntryManagement({
   }, [marksMap]);
   const markLookupRef = useRef(markLookup);
   markLookupRef.current = markLookup;
+  const restoreMarksRef = useRef(onRestoreMarks);
+  restoreMarksRef.current = onRestoreMarks;
   const projectionBridgeRef = externalBridgeRef ?? { current: null };
   const metadataByIdRef = useRef<Array<PagedEntryMetadata | undefined>>([]);
   const publishedMetadataCountRef = useRef(0);
@@ -318,31 +323,47 @@ export function useEntryManagement({
       }
 
       const legacyMarkedSignatures: Array<string | undefined> = [];
+      const restoredMarks: Record<string, string> = {};
       const { marks, hasV2, hasText } = markLookupRef.current;
       for (let index = 0; index < accepted.length; index++) {
         const entry = accepted[index]!;
         entry.raw = null;
-        let key: string = entry.signature;
+        let legacyKey: string | undefined;
+        if (hasV2 && (entry.signature.startsWith("v3:") || entry._payloadRef)) {
+          const key = legacyCompactEntrySignature(entry);
+          if (marks[key]) legacyKey = key;
+        }
+        if (!legacyKey && hasText) {
+          const key = legacyEntrySignature(entry);
+          if (marks[key]) legacyKey = key;
+        }
+        legacyMarkedSignatures[index] = legacyKey;
+        const color =
+          entry._mark ||
+          entry.mark ||
+          entry.color ||
+          marks[entry.signature] ||
+          (legacyKey && marks[legacyKey]);
         if (
-          !marks[key] &&
-          hasV2 &&
-          (key.startsWith("v3:") || entry._payloadRef)
+          typeof color === "string" &&
+          color &&
+          color !== marks[entry.signature]
         ) {
-          key = legacyCompactEntrySignature(entry);
+          restoredMarks[entry.signature] = color;
         }
-        if (!marks[key] && hasText) {
-          key = legacyEntrySignature(entry);
-        }
-        if (marks[key]) {
-          entry._mark = marks[key];
-          if (key !== entry.signature) legacyMarkedSignatures[index] = key;
-        }
+        // A restored mark is editable. Baking it into an immutable projection
+        // would bring it back after removal (including in "only marked" and export).
+        delete entry._mark;
+        delete entry.mark;
+        delete entry.color;
       }
 
       const ids = await repository.putMany(accepted, {
         deferPartialSearchPage: options?.deferPartialSearchPage,
       });
       assertActive();
+      if (Object.keys(restoredMarks).length)
+        restoreMarksRef.current(restoredMarks);
 
       if (projectionBridgeRef.current) {
         const projections: ProjectionRecord[] = accepted.map((entry, index) =>
@@ -363,12 +384,16 @@ export function useEntryManagement({
           signature: entry.signature,
           level: entry.level ?? null,
           logger: entry.logger ?? null,
-          traceId: entry.traceId ?? null,
-          _mark:
-            typeof entry._mark === "string" && entry._mark
-              ? entry._mark
-              : undefined,
+          thread: entry.thread ?? null,
+          // LoggingStore has already canonicalized MDC keys. An incomplete
+          // preview may still require an explicit inspection on user request.
+          traceId:
+            entry.mdc?.TraceID ||
+            entry.traceId ||
+            (entry._payloadMdcTruncated ? undefined : null),
         };
+        if (legacyMarkedSignatures[index])
+          base.legacyMarkKey = legacyMarkedSignatures[index];
         return base;
       });
       for (let index = 0; index < metadata.length; index++) {

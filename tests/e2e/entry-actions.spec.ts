@@ -2,6 +2,70 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, openLogFiles, test } from "./electron-fixtures";
 
+test("actions target the clicked selection and only offer usable fields", async ({
+  electronApp,
+  window: page,
+  testUserData,
+}) => {
+  const file = join(testUserData, "scope.ndjson");
+  await writeFile(
+    file,
+    [
+      { message: "first row", logger: "first" },
+      { message: "second row", logger: "second", mdc: { trace_id: "trace42" } },
+      {
+        message: "third row",
+        logger: "third",
+        thread: "thread3",
+        markColor: "#10B981",
+      },
+    ]
+      .map((entry, i) =>
+        JSON.stringify({ ...entry, timestamp: `2026-01-01T10:00:0${i}Z` }),
+      )
+      .join("\n"),
+  );
+  await openLogFiles(electronApp, [file]);
+  const rows = page.locator(".list .row");
+  await expect(rows).toHaveCount(3);
+  const menu = page.getByRole("menu", {
+    name: /Entry actions|Eintragsaktionen/,
+  });
+  const loggerAction = menu.getByRole("menuitem", { name: /Logger/i });
+  const traceAction = menu.getByRole("menuitem", { name: /Trace.?ID/i });
+  const removeMark = menu.getByRole("menuitem", {
+    name: /Remove mark|Markierung löschen/i,
+  });
+  await rows.nth(0).click();
+  await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
+  await rows.nth(1).click({ button: "right" });
+  await expect(menu).toContainText(/2 (entries|Einträge)/);
+  await expect(loggerAction).toHaveCount(0);
+  await expect(traceAction).toBeVisible();
+  await expect(removeMark).toBeDisabled();
+  await menu.getByRole("menuitem", { name: /Bernstein|Amber/ }).click();
+  await expect(page.locator('.row[data-marked="1"]')).toHaveCount(3);
+  await rows.nth(1).click({ button: "right" });
+  await removeMark.click();
+  await expect(page.locator('.row[data-marked="1"]')).toHaveCount(1);
+  await rows.nth(2).click({ button: "right" });
+  await expect(page.locator("#countSelected")).toHaveText("1");
+  await expect(traceAction).toHaveCount(0);
+  await removeMark.click();
+  await expect(rows.nth(2)).toHaveAttribute("data-marked", "0");
+  await rows.nth(2).click({ button: "right" });
+  await expect(removeMark).toBeDisabled();
+  await expect(
+    menu.getByRole("menuitem", { name: /Thread.*thread3/i }),
+  ).toBeVisible();
+  await loggerAction.click();
+  await expect(page.locator("#countFiltered")).toHaveText("1");
+  await expect(
+    page.locator(".filter-chip").filter({ hasText: "third" }),
+  ).toBeVisible();
+  await expect(rows.first()).toContainText("third row");
+});
+
 test("entry actions work from the list, the actions button and the window edge", async ({
   electronApp,
   window: page,

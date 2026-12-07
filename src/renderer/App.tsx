@@ -41,7 +41,6 @@ import type {
   HttpPollFormState,
   FilterStats,
 } from "../types/renderer";
-import type { LogEntry } from "../types/ipc";
 import {
   DEFAULT_SETTINGS,
   isValidPollIntervalSec,
@@ -60,7 +59,7 @@ import {
 } from "../utils/debugFunctions";
 
 // Import refactored utilities
-import { compactEntrySignature, entrySignature } from "../utils/entryUtils";
+import { entrySignature } from "../utils/entryUtils";
 import { compareByTimestampId } from "../utils/sort";
 import { resolveMarkedPositionsById } from "../utils/markedPositions";
 import { nativeConfirm } from "../utils/nativeDialog";
@@ -466,6 +465,8 @@ export default function App(): JSX.Element {
     getIdsBySignature,
   } = useEntryManagement({
     marksMap,
+    onRestoreMarks: (restored) =>
+      setMarksMap((current) => ({ ...current, ...restored })),
     projectionBridgeRef,
     liveEntryLimit,
   });
@@ -593,33 +594,6 @@ export default function App(): JSX.Element {
     setShowHttpTailDialog(true);
   });
 
-  /**
-   * Hydratisiert `marksMap` aus frisch importierten Einträgen, die bereits
-   * eine Mark-Farbe (z. B. aus einem JSON/NDJSON-Re-Import einer früheren
-   * Lumberjack-Export-Datei) im Feld `_mark` mitbringen.
-   *
-   * Wird nach jedem `appendEntries`-Aufruf aus einem Import-Pfad
-   * aufgerufen. Berührt den State nur, wenn tatsächlich neue Marks
-   * gefunden wurden – Tail-Streaming-Batches (TCP/HTTP) bleiben damit
-   * vollständig kostenfrei.
-   */
-  const hydrateMarksFromEntries = useCallback((importedEntries: LogEntry[]) => {
-    if (!importedEntries.length) return;
-    setMarksMap((current) => {
-      let next: Record<string, string> | null = null;
-      for (let i = 0; i < importedEntries.length; i++) {
-        const e = importedEntries[i];
-        const m = e?._mark;
-        if (typeof m !== "string" || !m) continue;
-        const sig = compactEntrySignature(e);
-        if (!sig || (next ?? current)[sig] === m) continue;
-        if (!next) next = { ...current };
-        next[sig] = m;
-      }
-      return next ?? current;
-    });
-  }, []);
-
   // Busy helper
   const [otherBusy, setOtherBusy] = useState(false);
   const [clearRequested, setClearing] = useState(false);
@@ -640,7 +614,6 @@ export default function App(): JSX.Element {
     appendEntries: appendEntriesAsync,
     finishStreamedImport,
     getDataGeneration,
-    onEntriesPersisted: hydrateMarksFromEntries,
     isClearing: () => clearingRef.current || isClearing,
     unknownError: () => tRef.current("status.errorUnknown"),
   });
@@ -754,6 +727,9 @@ export default function App(): JSX.Element {
     openContextMenu,
     openSelectionMenu,
     closeContextMenu,
+    singleEntry: menuEntry,
+    canRemoveMark,
+    canAdoptTraceIds,
     setCustomColors,
     pickerColor,
     setPickerColor,
@@ -763,7 +739,6 @@ export default function App(): JSX.Element {
     copyTsMsg,
     adoptTraceIds,
   } = useContextMenuActions({
-    entries,
     selected,
     setSelected,
     marksMap,
@@ -1637,7 +1612,6 @@ export default function App(): JSX.Element {
             live: newEntries[0]?._ingestionKind !== "import",
           })
             .then(() => {
-              hydrateMarksFromEntries(newEntries);
               announceAppend(newEntries as any[]);
             })
             .catch((error) => {
@@ -3030,6 +3004,13 @@ export default function App(): JSX.Element {
         y={ctxMenu.y}
         ctxRef={ctxRef}
         onClose={closeContextMenu}
+        selectionCount={countSelected}
+        canRemoveMark={canRemoveMark}
+        canAdoptTraceIds={canAdoptTraceIds}
+        logger={menuEntry?.logger}
+        thread={menuEntry?.thread}
+        onFilterByLogger={filterByLogger}
+        onFilterByThread={filterByThread}
         palette={palette}
         pickerColor={pickerColor}
         onPickerColorChange={setPickerColor}

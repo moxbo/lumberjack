@@ -1007,9 +1007,16 @@ body {
   background: transparent;
   color: inherit;
   text-align: start;
+  overflow-wrap: anywhere;
   padding: 8px 12px;
   cursor: pointer;
   user-select: none;
+}
+
+.context-menu .menu-target {
+  padding: 6px 12px;
+  color: var(--color-text-secondary);
+  font-size: 0.9em;
 }
 
 .context-menu .item:hover:not(:disabled),

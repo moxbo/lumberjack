@@ -35,6 +35,12 @@ interface EntryPayloadStoreOptions {
   onCleanupError?: (error: unknown) => void;
 }
 
+// Keep a normal trace ID filterable even if earlier MDC fields exhaust the preview budget.
+function* previewKeys(context: NonNullable<LogEntry["mdc"]>) {
+  if (Object.hasOwn(context, "TraceID")) yield "TraceID";
+  for (const key of Object.keys(context)) if (key !== "TraceID") yield key;
+}
+
 function contextPreview(mdc: LogEntry["mdc"]): {
   mdc: LogEntry["mdc"];
   truncated: boolean;
@@ -44,7 +50,8 @@ function contextPreview(mdc: LogEntry["mdc"]): {
   let remaining = 32 * 1024;
   let count = 0;
   let truncated = false;
-  for (const [key, value] of Object.entries(mdc)) {
+  for (const key of previewKeys(mdc)) {
+    const value = mdc[key];
     if (++count > 256 || key.length > remaining) {
       truncated = true;
       break;

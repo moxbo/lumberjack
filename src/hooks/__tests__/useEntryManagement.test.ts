@@ -83,9 +83,15 @@ function render(
   ingestionLimits?: Partial<IngestionLimits>,
   liveEntryLimit = DEFAULT_LIVE_ENTRY_LIMIT,
   marksMap: Record<string, string> = {},
+  onRestoreMarks: (marks: Record<string, string>) => void = vi.fn(),
 ) {
   hooks.cursor = 0;
-  return useEntryManagement({ marksMap, ingestionLimits, liveEntryLimit });
+  return useEntryManagement({
+    marksMap,
+    ingestionLimits,
+    liveEntryLimit,
+    onRestoreMarks,
+  });
 }
 
 function input(timestamp: number, message = `message-${timestamp}`) {
@@ -372,9 +378,16 @@ describe("getMetadataPublishDelay", () => {
 
     it("restores a v2 prefix-based mark without using it for new deduplication", async () => {
       const oldKey = "v2:5cd6f6cd85ac6c5554cfc16ae4b8fb11";
-      const hook = render(undefined, undefined, { [oldKey]: "blue" });
+      const restored = vi.fn();
+      const hook = render(undefined, undefined, { [oldKey]: "blue" }, restored);
       await hook.appendEntriesAsync([input(42, "x".repeat(12 * 1024) + "A")]);
-      expect(hook.getMetadata(1)?._mark).toBe("blue");
+      expect(restored).toHaveBeenCalledWith({
+        [hook.getMetadata(1)!.signature]: "blue",
+      });
+      expect(hook.getMetadata(1)?.legacyMarkKey).toBe(oldKey);
+      expect(
+        (await hook.repository.getPayloads([1])).get(1)?._mark,
+      ).toBeFalsy();
       expect(hook.getMetadata(1)?.signature).not.toBe(oldKey);
       expect(hook.getIdsBySignature(oldKey)).toBe(1);
     });
