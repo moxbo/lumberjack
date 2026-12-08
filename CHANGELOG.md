@@ -5,6 +5,30 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.3.0-beta.1] - 2026-12-08 _(Pre-Release)_
+
+
+### Added
+- **a11y**: Make entry actions usable without a mouse
+- **logs**: Scope row actions to the active selection
+- **filters**: Recover empty views without resetting the search
+
+
+### Docs
+- **ux**: Record the workspace interaction changes
+
+
+### Fixed
+- **inspector**: Skip unavailable stacktrace tabs
+- **filters**: Describe palette level actions as severity thresholds
+- **inputs**: Apply typed text unless a history item was chosen
+- **actions**: Adopt only trace IDs the current view can filter
+- **filters**: Discard unsubmitted drafts on an explicit full reset
+
+
+### Tests
+- **e2e**: Wait for the workspace and resize a populated inspector
+
 ## [1.2.5-beta.1] - 2026-12-04 _(Pre-Release)_
 
 
