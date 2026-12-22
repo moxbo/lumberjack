@@ -154,6 +154,19 @@
   gap: 28px;
 }
 
+.inspector .inspector-body-message .inspector-message {
+  grid-column: 1;
+}
+
+.inspector .inspector-body-message .inspector-metadata {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.inspector .inspector-diagnostic-context {
+  margin-top: 24px;
+}
+
 .inspector .inspector-body section {
   min-width: 0;
 }
@@ -312,5 +325,10 @@
   .inspector .inspector-body-context {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
+  }
+
+  .inspector .inspector-body-message .inspector-metadata {
+    grid-column: 1;
+    grid-row: auto;
   }
 }

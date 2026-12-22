@@ -11,8 +11,8 @@ import { loadFullEntry } from "../../utils/entryPayload";
 import "./DetailPanel.css";
 
 type InspectorEntry = Partial<PagedLogEntry>;
-type InspectorTab = "message" | "stacktrace" | "context" | "advanced";
-const TABS: InspectorTab[] = ["message", "stacktrace", "context", "advanced"];
+type InspectorTab = "message" | "stacktrace" | "advanced";
+const TABS: InspectorTab[] = ["message", "stacktrace", "advanced"];
 const RAW_PREVIEW_LIMIT = 64 * 1024;
 
 export interface DetailPanelProps {
@@ -226,7 +226,7 @@ export function DetailPanelComponent({
         !selectedEntry.stackTrace &&
         !selectedEntry.stack_trace) ||
       (requestedTab === "advanced" && showRaw) ||
-      (requestedTab === "context" && selectedEntry._payloadMdcTruncated)),
+      selectedEntry._payloadMdcTruncated),
   );
   useEffect(() => {
     let cancelled = false;
@@ -402,6 +402,32 @@ export function DetailPanelComponent({
           </dd>
         </div>
       </dl>
+      <section className="inspector-diagnostic-context">
+        <h3>{t("details.diagnosticContext")}</h3>
+        {displayedMdcPairs.length === 0 ? (
+          <p className="inspector-hint">{t("inspector.noContext")}</p>
+        ) : (
+          <dl>
+            {displayedMdcPairs.map(([key, value]) => (
+              <div key={key}>
+                <dt>{key}</dt>
+                <dd>
+                  <code>{value}</code>
+                  <button
+                    type="button"
+                    className="inspector-icon-button"
+                    title={t("details.addToFilter")}
+                    aria-label={`${t("details.addToFilter")}: ${key}`}
+                    onClick={() => onAddMdcToFilter(key, value)}
+                  >
+                    <InspectorIcon name="filter" />
+                  </button>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
     </section>
   );
 
@@ -621,37 +647,6 @@ export function DetailPanelComponent({
                   )}
                 </p>
               ))}
-            {tab === "context" && (
-              <Fragment>
-                {metadata}
-                <section className="inspector-context">
-                  <h3>{t("details.diagnosticContext")}</h3>
-                  {displayedMdcPairs.length === 0 ? (
-                    <p className="inspector-hint">{t("inspector.noContext")}</p>
-                  ) : (
-                    <dl>
-                      {displayedMdcPairs.map(([key, value]) => (
-                        <div key={key}>
-                          <dt>{key}</dt>
-                          <dd>
-                            <code>{value}</code>
-                            <button
-                              type="button"
-                              className="inspector-icon-button"
-                              title={t("details.addToFilter")}
-                              aria-label={`${t("details.addToFilter")}: ${key}`}
-                              onClick={() => onAddMdcToFilter(key, value)}
-                            >
-                              <InspectorIcon name="filter" />
-                            </button>
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                </section>
-              </Fragment>
-            )}
             {tab === "advanced" && (
               <details
                 className="inspector-raw"

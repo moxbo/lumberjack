@@ -183,15 +183,7 @@ describe("DetailPanel inspector", () => {
       onFilterByLogger: vi.fn(),
       onFilterByThread: vi.fn(),
     });
-    let tree = render(options);
-    click(find(tree, "id", "inspector-test-tab-context"));
-    tree = render(options);
-    expect(find(tree, "role", "tabpanel").props["aria-labelledby"]).toBe(
-      "inspector-test-tab-context",
-    );
-    expect(find(tree, "id", "inspector-test-tab-context").props.tabIndex).toBe(
-      0,
-    );
+    const tree = render(options);
     expect(text(tree)).toContain("trace-123");
     click(find(tree, "aria-label", "details.filterByLogger"));
     click(find(tree, "aria-label", "details.filterByThread"));
@@ -208,11 +200,11 @@ describe("DetailPanel inspector", () => {
 
   it("supports arrow keys, Home and End with roving focus", () => {
     const options = props();
-    const focus = Array.from({ length: 4 }, () => ({ focus: vi.fn() }));
+    const focus = Array.from({ length: 3 }, () => ({ focus: vi.fn() }));
     for (const [key, expected] of [
-      ["ArrowLeft", 3],
+      ["ArrowLeft", 2],
       ["Home", 0],
-      ["End", 3],
+      ["End", 2],
       ["ArrowRight", 0],
     ] as const) {
       const tree = render(options);
