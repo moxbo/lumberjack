@@ -40,6 +40,8 @@ export interface ElasticFormState {
   environmentCase: "original" | "lower" | "upper" | "case-sensitive";
   message?: string;
   sort?: "asc" | "desc";
+  /** Whether a completed search replaces or extends the current result list. */
+  loadMode?: "append" | "replace";
   /** Timestamp field for time-range filter and sorting (default `@timestamp`) */
   timestampField?: string;
   /** Allow insecure TLS connections */
@@ -124,17 +126,4 @@ export interface SettingsFormState {
 /**
  * Time form state for Elasticsearch time filter dialog
  */
-export interface TimeFormState {
-  enabled: boolean;
-  mode: "relative" | "absolute";
-  duration: string;
-  from: string;
-  to: string;
-  application_name: string;
-  logger: string;
-  level: string;
-  environment: string;
-  index: string;
-  environmentCase: string;
-  timestampField?: string;
-}
+export type TimeFormState = ElasticFormState;

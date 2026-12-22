@@ -37,7 +37,7 @@ export function useElasticQueryDialog({
   // Entfernt: persistente Logger-Historie; stattdessen flüchtige Verlaufslisten
   const [histAppName, setHistAppName] = useState<string[]>([]);
   const [histEnvironment, setHistEnvironment] = useState<string[]>([]);
-  // NEW: Index history
+  // Index history
   const [histIndex, setHistIndex] = useState<string[]>([]);
 
   // The range belongs to the query form; opening it never changes the list.
@@ -47,7 +47,7 @@ export function useElasticQueryDialog({
       lastApp: string;
       lastEnv: string;
       lastIndex: string;
-      lastEnvCase: string | undefined;
+      lastEnvCase: ElasticFormState["environmentCase"] | undefined;
       lastTimestampField: string;
     }> => {
       let lastApp =
@@ -59,7 +59,7 @@ export function useElasticQueryDialog({
           : "") || "";
       let lastIndex =
         (histIndex && histIndex.length > 0 ? String(histIndex[0]) : "") || "";
-      let lastEnvCase: string | undefined;
+      let lastEnvCase: ElasticFormState["environmentCase"] | undefined;
       let lastTimestampField = "";
       try {
         const r = await getSettings();

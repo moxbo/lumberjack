@@ -294,7 +294,7 @@ export interface ElasticSearchOptions {
   message?: string;
   application_name?: string;
   environment?: string;
-  // NEW: case handling for environment
+  // Case handling for environment filters
   environmentCase?: "original" | "lower" | "upper" | "case-sensitive";
   /**
    * Timestamp field used for the time-range filter AND sorting (default `@timestamp`).

@@ -1,7 +1,39 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useI18n } from "../utils/i18n";
+import type { ElasticFormState } from "../types/renderer";
 
-export default function ElasticSearchDialog(props: any) {
+interface ElasticSearchDialogProps {
+  open: boolean;
+  initial?: ElasticFormState | null;
+  onApply: (query: ElasticFormState) => void;
+  onClear: () => void;
+  onClose: () => void;
+  firstTs: number | null;
+  lastTs: number | null;
+  histAppName?: string[];
+  histEnvironment?: string[];
+  histIndex?: string[];
+}
+
+const DEFAULT_FORM: ElasticFormState = {
+  enabled: true,
+  mode: "relative",
+  duration: "15m",
+  from: "",
+  to: "",
+  application_name: "",
+  logger: "",
+  level: "",
+  environment: "",
+  message: "",
+  environmentCase: "original",
+  loadMode: "append",
+  index: "",
+  sort: "asc",
+  allowInsecureTLS: false,
+};
+
+export default function ElasticSearchDialog(props: ElasticSearchDialogProps) {
   const {
     open,
     initial,
@@ -12,46 +44,25 @@ export default function ElasticSearchDialog(props: any) {
     lastTs,
     histAppName = [],
     histEnvironment = [],
-    // NEW: Index history from settings
     histIndex = [],
-  } = props as any;
+  } = props;
 
   const { t } = useI18n();
 
-  const [form, setForm] = useState(
-    initial || {
-      enabled: true,
-      mode: "relative",
-      duration: "15m",
-      from: "",
-      to: "",
-      application_name: "",
-      logger: "",
-      level: "",
-      environment: "",
-      message: "", // NEU: Message-Filter
-      // NEW: environment case handling
-      environmentCase: "original", // 'original' | 'lower' | 'upper' | 'case-sensitive'
-      loadMode: "append", // geändert: Standard jetzt 'append' statt 'replace'
-      // new fields
-      index: "",
-      sort: "asc",
-      allowInsecureTLS: false,
-    },
+  const [form, setForm] = useState<ElasticFormState>(
+    initial ? { ...DEFAULT_FORM, ...initial } : { ...DEFAULT_FORM },
   );
 
-  // Dropdown-Flags für vollständige Listen
   const [showIdxList, setShowIdxList] = useState(false);
   const [showAppList, setShowAppList] = useState(false);
   const [showEnvList, setShowEnvList] = useState(false);
 
-  // Progressive Disclosure: Sektionen ausklappbar
   const [expandedSections, setExpandedSections] = useState<
     Record<string, boolean>
   >({
-    time: true, // Zeit-Optionen standardmäßig offen
-    search: true, // Suchfelder standardmäßig offen
-    advanced: false, // Erweiterte Optionen standardmäßig zu
+    time: true,
+    search: true,
+    advanced: false,
   });
 
   const toggleSection = (key: string) => {
@@ -70,25 +81,25 @@ export default function ElasticSearchDialog(props: any) {
 
   useEffect(() => {
     if (open) {
-      const base = initial || {};
-      const envCase = (base as any).environmentCase || "original";
+      const base = initial ? { ...DEFAULT_FORM, ...initial } : DEFAULT_FORM;
+      const envCase = base.environmentCase || "original";
       setForm({
         enabled: true,
-        mode: (base as any).mode || "relative",
-        duration: (base as any).duration || "15m",
-        from: (base as any).from || "",
-        to: (base as any).to || "",
-        application_name: (base as any).application_name || "",
-        logger: (base as any).logger || "",
-        level: (base as any).level || "",
-        environment: (base as any).environment || "",
-        message: (base as any).message || "",
+        mode: base.mode || "relative",
+        duration: base.duration || "15m",
+        from: base.from || "",
+        to: base.to || "",
+        application_name: base.application_name || "",
+        logger: base.logger || "",
+        level: base.level || "",
+        environment: base.environment || "",
+        message: base.message || "",
         environmentCase: envCase,
-        loadMode: (base as any).loadMode || "append", // geändert: Default beim Öffnen
-        index: (base as any).index || "",
-        sort: (base as any).sort || "asc",
-        timestampField: (base as any).timestampField || "",
-        allowInsecureTLS: !!(base as any).allowInsecureTLS,
+        loadMode: base.loadMode || "append",
+        index: base.index || "",
+        sort: base.sort || "asc",
+        timestampField: base.timestampField || "",
+        allowInsecureTLS: !!base.allowInsecureTLS,
       });
     }
   }, [open, initial]);
@@ -109,7 +120,7 @@ export default function ElasticSearchDialog(props: any) {
   function fmtInputDatetimeLocal(ms: number | null) {
     if (ms === null) return "";
     const d = new Date(ms);
-    const pad = (n: any) => String(n).padStart(2, "0");
+    const pad = (n: number) => String(n).padStart(2, "0");
     const yyyy = d.getFullYear();
     const mm = pad(d.getMonth() + 1);
     const dd = pad(d.getDate());
@@ -120,11 +131,21 @@ export default function ElasticSearchDialog(props: any) {
 
   function setOlderRange() {
     const toStr = fmtInputDatetimeLocal(firstTs);
-    setForm((f: any) => ({ ...f, mode: "absolute", to: toStr, from: "" }));
+    setForm((current) => ({
+      ...current,
+      mode: "absolute",
+      to: toStr,
+      from: "",
+    }));
   }
   function setNewerRange() {
     const fromStr = fmtInputDatetimeLocal(lastTs);
-    setForm((f: any) => ({ ...f, mode: "absolute", from: fromStr, to: "" }));
+    setForm((current) => ({
+      ...current,
+      mode: "absolute",
+      from: fromStr,
+      to: "",
+    }));
   }
 
   const isRel = form.mode === "relative";
@@ -133,15 +154,14 @@ export default function ElasticSearchDialog(props: any) {
   function fmtHm(ms: number | null) {
     if (ms === null) return "—";
     const d = new Date(ms);
-    const pad = (n: any) => String(n).padStart(2, "0");
+    const pad = (n: number) => String(n).padStart(2, "0");
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  // Hilfsrenderer für einfache Dropdown-Liste
   function HistoryList(props: {
-    items: any[];
+    items: readonly unknown[];
     onPick: (v: string) => void;
-    style?: any;
+    style?: Record<string, string | number>;
   }) {
     const items = Array.isArray(props.items) ? props.items : [];
     return (
@@ -169,7 +189,7 @@ export default function ElasticSearchDialog(props: any) {
             {t("elasticDialog.noEntries")}
           </div>
         )}
-        {items.map((v: any, i: number) => (
+        {items.map((v, i) => (
           <div
             key={i}
             role="button"
@@ -211,7 +231,7 @@ export default function ElasticSearchDialog(props: any) {
       >
         <h3>{t("elasticDialog.title")}</h3>
 
-        {/* Quick Options - immer sichtbar */}
+        {/* Quick options */}
         <div
           style={{
             display: "flex",
@@ -735,7 +755,11 @@ export default function ElasticSearchDialog(props: any) {
               <select
                 value={form.environmentCase}
                 onChange={(e) =>
-                  setForm({ ...form, environmentCase: e.currentTarget.value })
+                  setForm({
+                    ...form,
+                    environmentCase: e.currentTarget
+                      .value as ElasticFormState["environmentCase"],
+                  })
                 }
               >
                 <option value="original">

@@ -2410,7 +2410,7 @@ export default function App(): JSX.Element {
             initial={timeForm}
             histAppName={histAppName}
             histEnvironment={histEnvironment}
-            histIndex={histIndex} // NEW: pass histIndex to dialog
+            histIndex={histIndex}
             firstTs={entriesTsRange.firstTs}
             lastTs={entriesTsRange.lastTs}
             onApply={(query: ElasticFormState) => {
