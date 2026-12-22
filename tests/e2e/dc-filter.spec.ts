@@ -10,6 +10,51 @@
 
 import { test, expect } from "./electron-fixtures";
 
+test("groups active DC filters and opens hidden criteria", async ({
+  window,
+}) => {
+  await window.waitForFunction(() =>
+    Boolean((window as any).ljDebug?.DiagnosticContextFilter),
+  );
+  await window.evaluate(() => {
+    const filter = (window as any).ljDebug.DiagnosticContextFilter;
+    filter.reset();
+    filter.setEnabled(true);
+    for (const value of ["a", "b", "c", "d"]) {
+      filter.addMdcEntry("TraceID", value);
+    }
+  });
+
+  const group = window.getByRole("group", {
+    name: /Diagnostic Context Filter/i,
+  });
+  await expect(group.locator(".dc-filter")).toHaveCount(3);
+  await expect(group.locator(".dc-filter-group-label")).toContainText("4");
+  await expect(window.getByText(/DC 4 (aktiv|active)/)).toHaveCount(0);
+  await group.getByRole("button", { name: /TraceID: a/i }).click();
+  await expect(group.locator(".dc-filter-group-label")).toContainText("3");
+  await expect(group.locator(".dc-filter")).toHaveCount(3);
+  await expect(group.getByText("d", { exact: true })).toBeVisible();
+
+  await window.evaluate(() =>
+    (window as any).ljDebug.DiagnosticContextFilter.activateMdcEntry(
+      "TraceID",
+      "a",
+    ),
+  );
+  await group.getByRole("button", { name: /1 (weitere|more)/i }).click();
+  await expect(window.locator(".modal h3")).toContainText(
+    /Diagnostic Context Filter/i,
+  );
+  await window.locator(".modal-actions button").click();
+
+  await window.evaluate(() =>
+    (window as any).ljDebug.DiagnosticContextFilter.setEnabled(false),
+  );
+  await expect(group).toHaveCount(0);
+  await expect(window.getByText(/DC 4 (aus|inactive)/i)).toBeVisible();
+});
+
 test.describe("DC Filter", () => {
   test.beforeEach(async ({ window }) => {
     // Wait for app to be ready

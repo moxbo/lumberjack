@@ -120,6 +120,16 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(window.locator("#filterLevel")).toHaveValue("");
       await remove.click();
       await expect(window.locator("#filterLogger")).toHaveValue("");
+      await window.evaluate(() => {
+        const filter = (window as any).ljDebug.DiagnosticContextFilter;
+        filter.reset();
+        filter.setEnabled(true);
+        filter.addMdcEntry("service", "payment");
+      });
+      const dcChip = window.locator(".dc-filter-group .dc-filter");
+      await expect(dcChip).toBeVisible();
+      await expectReadableChip(dcChip);
+      await dcChip.locator(".chip-remove").click();
       await expect(
         window.locator(".workspace-filterbar .filter-chip"),
       ).toHaveCount(0);

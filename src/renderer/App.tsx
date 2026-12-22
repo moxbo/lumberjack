@@ -2537,6 +2537,7 @@ export default function App(): JSX.Element {
             setOnlyMarked={setOnlyMarked}
             setTraceTimelineId={setTraceTimelineId}
             setShowTraceTimeline={setShowTraceTimeline}
+            onShowDcDialog={() => setShowDcDialog(true)}
             onClearAllFilters={clearAllFilters}
             dcVersion={dcVersion}
             t={t}

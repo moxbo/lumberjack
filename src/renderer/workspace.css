@@ -227,6 +227,58 @@
   color: var(--color-text-primary);
 }
 
+.workspace-app .dc-filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 25%, var(--ui-line));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ui-accent) 5%, var(--ui-panel));
+}
+
+.workspace-app .dc-filter-group-label,
+.workspace-app .dc-filter-more {
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.workspace-app .dc-filter-group-label:hover,
+.workspace-app .dc-filter-more:hover {
+  background: var(--color-bg-hover);
+}
+
+.workspace-app .dc-filter-group-label span {
+  margin-left: 3px;
+  opacity: 0.8;
+}
+
+.workspace-app .dc-filter-group .filter-chip {
+  min-width: 0;
+  background: var(--ui-panel);
+}
+
+.workspace-app .dc-filter-group .chip-label {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-app .dc-filter-group .chip-value {
+  min-width: 0;
+}
+
 .workspace-app .filter-chip .chip-remove {
   background: transparent;
   color: inherit;

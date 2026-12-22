@@ -45,18 +45,12 @@ export function ElasticStatusBar({
       aria-live="polite"
       aria-atomic="false"
     >
-      {dcTotal > 0 && (
+      {dcTotal > 0 && !dcEnabled && (
         <span
           className="status"
-          title={
-            dcEnabled
-              ? t("toolbar.dcFilterActive", { count: String(dcActive) })
-              : t("toolbar.dcFilterInactive", { count: String(dcTotal) })
-          }
+          title={t("toolbar.dcFilterInactive", { count: String(dcTotal) })}
         >
-          {dcEnabled
-            ? t("toolbar.dcFilterActive", { count: String(dcActive) })
-            : t("toolbar.dcFilterInactive", { count: String(dcTotal) })}
+          {t("toolbar.dcFilterInactive", { count: String(dcTotal) })}
         </span>
       )}
       {showEsActive && (

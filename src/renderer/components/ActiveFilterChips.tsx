@@ -17,6 +17,7 @@ export interface ActiveFilterChipsProps {
   setOnlyMarked: (v: boolean) => void;
   setTraceTimelineId: (v: string) => void;
   setShowTraceTimeline: (v: boolean) => void;
+  onShowDcDialog: () => void;
   onClearAllFilters: () => void;
   /** Current DC filter version (used as render dependency) */
   dcVersion: number;
@@ -39,6 +40,7 @@ export function ActiveFilterChips({
   setOnlyMarked,
   setTraceTimelineId,
   setShowTraceTimeline,
+  onShowDcDialog,
   onClearAllFilters,
   dcVersion: _dcVersion,
   t,
@@ -101,92 +103,115 @@ export function ActiveFilterChips({
   const activeTraceId = dcEntries.find(
     (e) => e.key === "TraceID" || e.key.toLowerCase().includes("trace"),
   );
-  if (DiagnosticContextFilter.isEnabled() && dcEntries.length > 0) {
-    if (activeTraceId) {
-      activeFilters.push({
-        type: "trace-timeline",
-        label: "📊",
-        value: t("traceTimeline.openTimeline"),
-        colorClass: "trace-timeline-chip",
-        onRemove: () => {
-          setTraceTimelineId(activeTraceId.val);
-          setShowTraceTimeline(true);
-        },
-      });
-    }
-    dcEntries.slice(0, 3).forEach((entry) => {
-      activeFilters.push({
-        type: "dc",
-        label: entry.key,
-        value: entry.val || "*",
-        colorClass: "dc-filter",
-        onRemove: () =>
-          DiagnosticContextFilter.deactivateMdcEntry(entry.key, entry.val),
-      });
-    });
-    if (dcEntries.length > 3) {
-      activeFilters.push({
-        type: "dc-more",
-        label: "",
-        value: `+${dcEntries.length - 3}`,
-        colorClass: "dc-filter",
-        onRemove: () => {},
-      });
-    }
-  }
+  const dcActive = DiagnosticContextFilter.isEnabled() && dcEntries.length > 0;
 
-  if (activeFilters.length === 0) return null;
+  if (activeFilters.length === 0 && !dcActive) return null;
 
   return (
     <>
-      {activeFilters.map((f, i) =>
-        f.type === "trace-timeline" ? (
+      {activeFilters.map((f, i) => (
+        <span
+          key={`${f.type}-${i}`}
+          className={`filter-chip ${f.colorClass || ""}`}
+        >
+          {f.label && <span className="chip-label">{f.label}:</span>}
+          <span className="chip-value" title={f.value}>
+            {f.value}
+          </span>
           <button
-            key={`${f.type}-${i}`}
-            className="filter-chip trace-timeline-chip"
+            className="chip-remove"
             onClick={f.onRemove}
-            title={t("traceTimeline.openTimelineTooltip")}
+            aria-label={t("activeFilters.removeNamed", {
+              criterion: [f.label, f.value].filter(Boolean).join(": "),
+            })}
+            title={t("activeFilters.removeFilter")}
           >
-            <span className="chip-label">{f.label}</span>
-            <span className="chip-value">{f.value}</span>
+            ×
           </button>
-        ) : (
-          <span
-            key={`${f.type}-${i}`}
-            className={`filter-chip ${f.colorClass || ""}`}
+        </span>
+      ))}
+      {dcActive && (
+        <div
+          className="dc-filter-group"
+          role="group"
+          aria-label={t("dcFilterDialog.title")}
+        >
+          <button
+            type="button"
+            className="dc-filter-group-label"
+            onClick={onShowDcDialog}
+            title={t("toolbar.dcFilterTooltip")}
+            aria-label={t("toolbar.dcFilterTooltip")}
           >
-            {f.label && <span className="chip-label">{f.label}:</span>}
-            <span className="chip-value" title={f.value}>
-              {f.value}
-            </span>
-            {f.type !== "dc-more" && (
+            DC <span>{dcEntries.length}</span>
+          </button>
+          {dcEntries.slice(0, 3).map((entry) => (
+            <span
+              key={JSON.stringify([entry.key, entry.val])}
+              className="filter-chip dc-filter"
+            >
+              <span className="chip-label" title={entry.key}>
+                {entry.key}:
+              </span>
+              <span className="chip-value" title={entry.val || "*"}>
+                {entry.val || "*"}
+              </span>
               <button
                 className="chip-remove"
-                onClick={f.onRemove}
+                onClick={() =>
+                  DiagnosticContextFilter.deactivateMdcEntry(
+                    entry.key,
+                    entry.val,
+                  )
+                }
                 aria-label={t("activeFilters.removeNamed", {
-                  criterion: [f.label, f.value].filter(Boolean).join(": "),
+                  criterion: `${entry.key}: ${entry.val || "*"}`,
                 })}
                 title={t("activeFilters.removeFilter")}
               >
                 ×
               </button>
-            )}
-          </span>
-        ),
+            </span>
+          ))}
+          {dcEntries.length > 3 && (
+            <button
+              type="button"
+              className="dc-filter-more"
+              onClick={onShowDcDialog}
+              title={t("toolbar.dcFilterTooltip")}
+              aria-label={t("activeFilters.showMoreDc", {
+                count: String(dcEntries.length - 3),
+              })}
+            >
+              +{dcEntries.length - 3}
+            </button>
+          )}
+        </div>
       )}
-      {activeFilters.length > 0 && (
+      {dcActive && activeTraceId && (
         <button
-          style={{
-            fontSize: "11px",
-            padding: "2px 6px",
-            marginLeft: "4px",
+          className="filter-chip trace-timeline-chip"
+          onClick={() => {
+            setTraceTimelineId(activeTraceId.val);
+            setShowTraceTimeline(true);
           }}
-          onClick={onClearAllFilters}
-          title={t("toolbar.clearFilters")}
+          title={t("traceTimeline.openTimelineTooltip")}
         >
-          {t("toolbar.clearFilters")}
+          <span className="chip-label">📊</span>
+          <span className="chip-value">{t("traceTimeline.openTimeline")}</span>
         </button>
       )}
+      <button
+        style={{
+          fontSize: "11px",
+          padding: "2px 6px",
+          marginLeft: "4px",
+        }}
+        onClick={onClearAllFilters}
+        title={t("toolbar.clearFilters")}
+      >
+        {t("toolbar.clearFilters")}
+      </button>
     </>
   );
 }
