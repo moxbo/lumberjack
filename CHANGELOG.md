@@ -5,6 +5,18 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.3.0-beta.2] - 2026-12-22 _(Pre-Release)_
+
+
+### Changed
+- **toolbar**: Remove unused context menu props and button
+- **inspector**: Enhance diagnostic context display and remove unused tab
+- **inspector**: Improve tab structure and enhance stacktrace hint display
+- **context-menu**: Enhance entry actions with icons and improve layout
+- **context-menu**: Simplify filter labels by removing dynamic values
+- **active-filters**: Enhance DC filter display and interaction
+- **active-filters**: Implement DC filter popup with improved accessibility and interaction
+
 ## [1.3.0-beta.1] - 2026-12-08 _(Pre-Release)_
 
 
