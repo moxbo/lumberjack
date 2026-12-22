@@ -257,7 +257,7 @@ function EntryActions({
           }}
         >
           <ActionIcon name="filter" />
-          <span>{t("contextMenu.filterLogger", { value: logger })}</span>
+          <span>{t("contextMenu.filterLogger")}</span>
         </button>
       )}
       {thread?.trim() && (
@@ -270,7 +270,7 @@ function EntryActions({
           }}
         >
           <ActionIcon name="filter" />
-          <span>{t("contextMenu.filterThread", { value: thread })}</span>
+          <span>{t("contextMenu.filterThread")}</span>
         </button>
       )}
       {canAdoptTraceIds && (
