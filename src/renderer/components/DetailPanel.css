@@ -124,16 +124,13 @@
   font-weight: 600;
 }
 
-.inspector .inspector-count {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--color-bg-hover);
-  font-size: 10px;
+.inspector .inspector-tab-wrapper {
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
-.inspector .inspector-stack-hint {
-  padding: 3px 20px 0;
-  color: var(--inspector-muted);
+.inspector .inspector-tab-wrapper button:disabled {
+  pointer-events: none;
 }
 
 .inspector .inspector-body {

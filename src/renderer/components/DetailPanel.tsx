@@ -266,6 +266,11 @@ export function DetailPanelComponent({
   const canOpenStack = Boolean(
     effectiveStackTrace || selectedEntry?._hasStack || loadingHeavy,
   );
+  const stackHint = t(
+    offloaded && !heavy?.record
+      ? "inspector.unavailable"
+      : "inspector.noStacktrace",
+  );
   const tab =
     requestedTab === "stacktrace" && !canOpenStack ? "message" : requestedTab;
   useEffect(() => {
@@ -498,59 +503,53 @@ export function DetailPanelComponent({
             aria-label={t("inspector.title")}
           >
             {TABS.map((name) => (
-              <button
-                type="button"
+              <span
                 key={name}
-                id={`${id}-tab-${name}`}
-                role="tab"
-                disabled={name === "stacktrace" && !canOpenStack}
-                aria-describedby={
-                  name === "stacktrace" && !canOpenStack
-                    ? `${id}-stack-hint`
-                    : undefined
+                className="inspector-tab-wrapper"
+                title={
+                  name === "stacktrace" && !canOpenStack ? stackHint : undefined
                 }
-                aria-selected={tab === name}
-                aria-controls={`${id}-panel-${name}`}
-                tabIndex={tab === name ? 0 : -1}
-                onClick={() => setTab(name)}
-                onKeyDown={(event) => {
-                  const index = enabledTabs.indexOf(name);
-                  let next: number;
-                  if (event.key === "ArrowRight")
-                    next = (index + 1) % enabledTabs.length;
-                  else if (event.key === "ArrowLeft")
-                    next =
-                      (index + enabledTabs.length - 1) % enabledTabs.length;
-                  else if (event.key === "Home") next = 0;
-                  else if (event.key === "End") next = enabledTabs.length - 1;
-                  else return;
-                  event.preventDefault();
-                  setTab(enabledTabs[next]!);
-                  event.currentTarget.parentElement
-                    ?.querySelectorAll<HTMLButtonElement>(
-                      '[role="tab"]:not(:disabled)',
-                    )
-                    [next]?.focus();
-                }}
               >
-                {t(`inspector.${name}`)}
-                {name === "context" && displayedMdcPairs.length > 0 && (
-                  <span className="inspector-count">
-                    {displayedMdcPairs.length}
-                  </span>
-                )}
-              </button>
+                <button
+                  type="button"
+                  id={`${id}-tab-${name}`}
+                  role="tab"
+                  disabled={name === "stacktrace" && !canOpenStack}
+                  aria-label={
+                    name === "stacktrace" && !canOpenStack
+                      ? `${t("inspector.stacktrace")}: ${stackHint}`
+                      : undefined
+                  }
+                  aria-selected={tab === name}
+                  aria-controls={`${id}-panel-${name}`}
+                  tabIndex={tab === name ? 0 : -1}
+                  onClick={() => setTab(name)}
+                  onKeyDown={(event) => {
+                    const index = enabledTabs.indexOf(name);
+                    let next: number;
+                    if (event.key === "ArrowRight")
+                      next = (index + 1) % enabledTabs.length;
+                    else if (event.key === "ArrowLeft")
+                      next =
+                        (index + enabledTabs.length - 1) % enabledTabs.length;
+                    else if (event.key === "Home") next = 0;
+                    else if (event.key === "End") next = enabledTabs.length - 1;
+                    else return;
+                    event.preventDefault();
+                    setTab(enabledTabs[next]!);
+                    event.currentTarget
+                      .closest(".inspector-tabs")
+                      ?.querySelectorAll<HTMLButtonElement>(
+                        '[role="tab"]:not(:disabled)',
+                      )
+                      [next]?.focus();
+                  }}
+                >
+                  {t(`inspector.${name}`)}
+                </button>
+              </span>
             ))}
           </div>
-          {!canOpenStack && (
-            <small id={`${id}-stack-hint`} className="inspector-stack-hint">
-              {t(
-                offloaded && !heavy?.record
-                  ? "inspector.unavailable"
-                  : "inspector.noStacktrace",
-              )}
-            </small>
-          )}
           {copyStatus?.entry === selectedEntry && (
             <div
               className="inspector-notice"

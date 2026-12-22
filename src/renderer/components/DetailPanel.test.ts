@@ -215,7 +215,7 @@ describe("DetailPanel inspector", () => {
         key,
         preventDefault: vi.fn(),
         currentTarget: {
-          parentElement: { querySelectorAll: () => focus },
+          closest: () => ({ querySelectorAll: () => focus }),
         },
       };
       (active.props.onKeyDown as (event: unknown) => void)(event);
@@ -242,7 +242,13 @@ describe("DetailPanel inspector", () => {
     expect(
       find(tree, "id", "inspector-test-tab-message").props["aria-selected"],
     ).toBe(true);
-    expect(text(tree)).toContain("inspector.noStacktrace");
+    const stack = find(tree, "id", "inspector-test-tab-stacktrace");
+    expect(stack.props["aria-label"]).toBe(
+      "inspector.stacktrace: inspector.noStacktrace",
+    );
+    const wrapper = find(tree, "title", "inspector.noStacktrace");
+    expect(nodes(wrapper)).toContain(stack);
+    expect(text(tree)).not.toContain("inspector.noStacktrace");
     expect(
       find(render(first), "id", "inspector-test-tab-message").props[
         "aria-selected"
