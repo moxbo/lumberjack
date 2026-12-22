@@ -680,5 +680,9 @@ export interface FilterResult extends UtilityFilterResult {
 declare global {
   interface Window {
     api: ElectronAPI;
+    ljDebug?: {
+      filterStats?: unknown;
+      [key: string]: unknown;
+    };
   }
 }

@@ -6,8 +6,25 @@
  * budgeting / auto-paging / PIT logic unit-testable in a plain Node context
  * (see scripts/test-elastic-search-flow.ts).
  */
-import type { ElasticSearchOptions } from "../types/ipc";
+import type { ElasticSearchOptions, LogEntry } from "../types/ipc";
 import logger from "./logger";
+
+export interface ElasticSearchFormValues {
+  index?: string;
+  sort?: "asc" | "desc";
+  mode?: string;
+  duration?: string;
+  from?: string;
+  to?: string;
+  application_name?: string;
+  logger?: string;
+  level?: string;
+  environment?: string;
+  message?: string;
+  environmentCase?: "original" | "lower" | "upper" | "case-sensitive";
+  timestampField?: string;
+  allowInsecureTLS?: boolean;
+}
 
 export interface ElasticSearchResponse {
   ok?: boolean;
@@ -62,7 +79,7 @@ export interface ExecuteElasticSearchDeps {
    * fetched entries (counts deduplicated ones as loaded).
    */
   appendCapped: (
-    batch: any[],
+    batch: LogEntry[],
     available: number,
     options?: { ignoreExistingForElastic?: boolean; messageFilter?: string },
   ) => Promise<number>;
@@ -89,8 +106,8 @@ export interface ExecuteElasticSearchDeps {
  * former inline handler in App.tsx.
  */
 export async function executeElasticSearch(
-  formVals: any,
-  loadMode: string,
+  formVals: ElasticSearchFormValues,
+  loadMode: "append" | "replace",
   deps: ExecuteElasticSearchDeps,
 ): Promise<void> {
   const {
@@ -132,7 +149,7 @@ export async function executeElasticSearch(
     // anzeigt – nicht nur die geladene Menge. Folgeseiten setzen
     // das aus Performancegründen wieder auf false.
     trackTotalHits: true,
-  } as any;
+  };
   logger.info("[Elastic] Search started", {
     hasResponse: false,
   });
@@ -157,7 +174,7 @@ export async function executeElasticSearch(
   });
   if (res?.ok) {
     hasMore = !!res.hasMore;
-    nextToken = (res.nextSearchAfter as any) || null;
+    nextToken = res.nextSearchAfter || null;
     carriedPit = res.pitSessionId || null;
     setHasMore(hasMore);
     setNextSearchAfter(nextToken);
@@ -174,7 +191,7 @@ export async function executeElasticSearch(
     // Anhängen mit Kappung
     const messageFilter = formVals.message || "";
     if (Array.isArray(res.entries) && res.entries.length) {
-      const used = await appendCapped(res.entries as any[], available, {
+      const used = await appendCapped(res.entries, available, {
         ignoreExistingForElastic: loadMode === "replace",
         messageFilter,
       });
@@ -193,23 +210,23 @@ export async function executeElasticSearch(
         trackTotalHits: false,
         // Für PIT: nextSearchAfter übergeben; für Scroll bleibt es undefiniert
         ...(nextToken && Array.isArray(nextToken) && nextToken.length > 0
-          ? { searchAfter: nextToken as any }
+          ? { searchAfter: nextToken }
           : {}),
         pitSessionId: carriedPit || undefined,
-      } as any;
+      };
       const r2 = await search(moreOpts);
       if (!r2?.ok) {
         throw new Error(r2?.error || errorUnknownText);
       }
       assertElasticPaginationProgress(nextToken, r2);
       hasMore = !!r2.hasMore;
-      nextToken = (r2.nextSearchAfter as any) || null;
+      nextToken = r2.nextSearchAfter || null;
       carriedPit = r2.pitSessionId || carriedPit;
       setHasMore(hasMore);
       setNextSearchAfter(nextToken);
       setPitSessionId(carriedPit);
       if (Array.isArray(r2.entries) && r2.entries.length) {
-        const used2 = await appendCapped(r2.entries as any[], available, {
+        const used2 = await appendCapped(r2.entries, available, {
           messageFilter,
         });
         available = Math.max(0, available - used2);

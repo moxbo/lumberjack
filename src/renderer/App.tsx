@@ -947,7 +947,7 @@ export default function App(): JSX.Element {
     if (workerFilterStats) {
       setLastFilterStats(workerFilterStats);
       // Also expose via debug API
-      (window as any).ljDebug.filterStats = workerFilterStats;
+      if (window.ljDebug) window.ljDebug.filterStats = workerFilterStats;
 
       // Reduced logging: only log filter stats when count changes significantly or all entries are filtered
       if (

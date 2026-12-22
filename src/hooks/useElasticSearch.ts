@@ -16,7 +16,7 @@
 import { useState, useRef } from "preact/hooks";
 import type { MetadataSnapshot } from "../utils/metadataSnapshot";
 import logger from "../utils/logger";
-import type { ElasticSearchOptions } from "../types/ipc";
+import type { ElasticSearchOptions, LogEntry } from "../types/ipc";
 import type { ElasticFormState } from "../types/renderer";
 import {
   elasticSearch as typedElasticSearch,
@@ -32,7 +32,7 @@ import {
 export interface UseElasticSearchOptions {
   entries: MetadataSnapshot;
   appendEntries: (
-    entries: any[],
+    entries: LogEntry[],
     options?: { ignoreExistingForElastic?: boolean },
   ) => Promise<number>;
   elasticUrl: string;
@@ -148,10 +148,10 @@ export function useElasticSearch({
           keepAlive: "5m",
           trackTotalHits: false,
           ...(nextToken && Array.isArray(nextToken) && nextToken.length > 0
-            ? { searchAfter: nextToken as any }
+            ? { searchAfter: nextToken }
             : {}),
           pitSessionId: carriedPit || undefined,
-        } as any;
+        };
 
         const r = await typedElasticSearch(opts);
         if (!r?.ok) {
@@ -159,20 +159,16 @@ export function useElasticSearch({
         }
         assertElasticPaginationProgress(nextToken, r);
         hasMore = !!r.hasMore;
-        nextToken = (r.nextSearchAfter as any) || null;
+        nextToken = r.nextSearchAfter || null;
         carriedPit = r.pitSessionId || carriedPit;
         setEsHasMore(hasMore);
         setEsNextSearchAfter(nextToken);
         setEsPitSessionId(carriedPit);
 
         if (Array.isArray(r.entries) && r.entries.length) {
-          const used = await appendElasticCapped(
-            r.entries as any[],
-            available,
-            {
-              messageFilter: lastEsForm.message || "",
-            },
-          );
+          const used = await appendElasticCapped(r.entries, available, {
+            messageFilter: lastEsForm.message || "",
+          });
           available = Math.max(0, available - used);
           setEsLoadedCount((c) => c + used);
         }
@@ -207,7 +203,7 @@ export function useElasticSearch({
 
   // Handler for the Elasticsearch dialog "Apply/Search" action. Extracted from
   // the inline JSX to keep the render tree readable. Behaviour is unchanged.
-  const handleElasticApply = async (formVals: any) => {
+  const handleElasticApply = async (formVals: ElasticFormState) => {
     try {
       closeTimeDialog();
       addToHistory("app", formVals?.application_name || "");
@@ -227,7 +223,8 @@ export function useElasticSearch({
       }
 
       // Bestimme Load-Mode gleich zu Beginn
-      const loadMode = String(formVals.loadMode || "append");
+      const loadMode: "append" | "replace" =
+        formVals.loadMode === "replace" ? "replace" : "append";
 
       // Falls wir ersetzen: offene PIT-Session vorher schließen
       if (loadMode === "replace" && esPitSessionId) {
