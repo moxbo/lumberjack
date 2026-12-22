@@ -5,6 +5,39 @@ import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE_MARK_COLORS } from "../../constants";
 import { useI18n } from "../../utils/i18n";
+import "./ContextMenu.css";
+
+function ActionIcon({
+  name,
+}: {
+  name: "entry" | "copy" | "remove" | "palette" | "filter" | "trace";
+}) {
+  const paths = {
+    entry: "M5 3h14v18H5zM8 8h8M8 12h8M8 16h5",
+    copy: "M8 8h12v13H8zM16 8V3H3v13h5",
+    remove: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+    palette:
+      "M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.5 1.5 0 0 1 1.1-2.6H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9ZM7.5 11h.01M9 7.5h.01M13 7h.01M16.5 9h.01",
+    filter: "M3 4h18l-7 8v7l-4 2v-9z",
+    trace: "M4 6h5v5H4zM15 13h5v5h-5zM9 8.5h3a3 3 0 0 1 3 3V15",
+  };
+  return (
+    <svg
+      className="entry-actions-icon"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
 
 interface ContextMenuProps {
   open: boolean;
@@ -81,7 +114,7 @@ function EntryActions({
   return (
     <div
       ref={ctxRef}
-      className="context-menu"
+      className="context-menu entry-actions-menu"
       role="menu"
       aria-label={t("contextMenu.entryActions")}
       aria-describedby="entry-actions-target"
@@ -122,13 +155,24 @@ function EntryActions({
       }}
     >
       <div id="entry-actions-target" className="menu-target">
-        {selectionCount === 1
-          ? t("contextMenu.oneEntry")
-          : t("contextMenu.selection", { count: selectionCount })}
+        <span className="entry-actions-target-icon">
+          <ActionIcon name="entry" />
+        </span>
+        <span className="entry-actions-target-text">
+          <strong>{t("contextMenu.entryActions")}</strong>
+          <span>
+            {selectionCount === 1
+              ? t("contextMenu.oneEntry")
+              : t("contextMenu.selection", { count: selectionCount })}
+          </span>
+        </span>
       </div>
       <button {...item} className="item" onClick={onCopyTsMsg}>
-        {t("contextMenu.copyTsMsg")}
+        <ActionIcon name="copy" />
+        <span>{t("contextMenu.copyTsMsg")}</span>
       </button>
+      <div className="sep" role="separator" />
+      <div className="entry-actions-heading">{t("contextMenu.marking")}</div>
       <div className="colors">
         {palette.map((color) => {
           const label = t("contextMenu.markWith", {
@@ -155,7 +199,8 @@ function EntryActions({
         disabled={!canRemoveMark}
         onClick={() => onApplyMark(undefined)}
       >
-        {t("contextMenu.removeMark")}
+        <ActionIcon name="remove" />
+        <span>{t("contextMenu.removeMark")}</span>
       </button>
       <button
         {...item}
@@ -163,7 +208,8 @@ function EntryActions({
         aria-expanded={moreColors}
         onClick={() => setMoreColors(!moreColors)}
       >
-        {t("contextMenu.moreColors")}
+        <ActionIcon name="palette" />
+        <span>{t("contextMenu.moreColors")}</span>
       </button>
       {moreColors && (
         <div className="custom-color">
@@ -198,7 +244,9 @@ function EntryActions({
           </button>
         </div>
       )}
-      {(logger || thread || canAdoptTraceIds) && <div className="sep" />}
+      {(logger?.trim() || thread?.trim() || canAdoptTraceIds) && (
+        <div className="sep" role="separator" />
+      )}
       {logger?.trim() && (
         <button
           {...item}
@@ -208,7 +256,8 @@ function EntryActions({
             onFilterByLogger(logger);
           }}
         >
-          {t("contextMenu.filterLogger", { value: logger })}
+          <ActionIcon name="filter" />
+          <span>{t("contextMenu.filterLogger", { value: logger })}</span>
         </button>
       )}
       {thread?.trim() && (
@@ -220,12 +269,14 @@ function EntryActions({
             onFilterByThread(thread);
           }}
         >
-          {t("contextMenu.filterThread", { value: thread })}
+          <ActionIcon name="filter" />
+          <span>{t("contextMenu.filterThread", { value: thread })}</span>
         </button>
       )}
       {canAdoptTraceIds && (
         <button {...item} className="item" onClick={onAdoptTraceIds}>
-          {t("contextMenu.adoptTraceIds")}
+          <ActionIcon name="trace" />
+          <span>{t("contextMenu.adoptTraceIds")}</span>
         </button>
       )}
     </div>

@@ -57,7 +57,7 @@ test("actions target the clicked selection and only offer usable fields", async 
       { message: "second row", logger: "second", mdc: { trace_id: "trace42" } },
       {
         message: "third row",
-        logger: "third",
+        logger: "third.com.example.db.HikariConnectionPool",
         thread: "thread3",
         markColor: "#10B981",
       },
@@ -82,6 +82,7 @@ test("actions target the clicked selection and only offer usable fields", async 
   await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
   await rows.nth(1).click({ button: "right" });
   await expect(menu).toContainText(/2 (entries|Einträge)/);
+  await expect(menu.getByText(/^(Markierung|Mark)$/)).toBeVisible();
   await expect(loggerAction).toHaveCount(0);
   await expect(traceAction).toBeVisible();
   await expect(removeMark).toBeDisabled();
@@ -92,14 +93,21 @@ test("actions target the clicked selection and only offer usable fields", async 
   await expect(page.locator('.row[data-marked="1"]')).toHaveCount(1);
   await rows.nth(2).click({ button: "right" });
   await expect(page.locator("#countSelected")).toHaveText("1");
+  await expect(menu).toContainText(/Dieser Eintrag|This entry/);
   await expect(traceAction).toHaveCount(0);
   await removeMark.click();
   await expect(rows.nth(2)).toHaveAttribute("data-marked", "0");
   await rows.nth(2).click({ button: "right" });
   await expect(removeMark).toBeDisabled();
-  await expect(
-    menu.getByRole("menuitem", { name: /Thread.*thread3/i }),
-  ).toBeVisible();
+  const threadAction = menu.getByRole("menuitem", { name: /Thread.*thread3/i });
+  await expect(threadAction).toBeVisible();
+  const loggerIcon = await loggerAction.locator("svg").boundingBox();
+  const threadIcon = await threadAction.locator("svg").boundingBox();
+  const loggerText = await loggerAction.locator("span").boundingBox();
+  const threadText = await threadAction.locator("span").boundingBox();
+  expect(loggerIcon!.x).toBeCloseTo(threadIcon!.x, 1);
+  expect(loggerText!.x).toBeCloseTo(threadText!.x, 1);
+  expect(loggerText!.height).toBeGreaterThan(threadText!.height);
   await loggerAction.click();
   await expect(page.locator("#countFiltered")).toHaveText("1");
   await expect(
@@ -108,7 +116,7 @@ test("actions target the clicked selection and only offer usable fields", async 
   await expect(rows.first()).toContainText("third row");
 });
 
-test("entry actions work from the list, the actions button and the window edge", async ({
+test("entry actions work from the list and the window edge", async ({
   electronApp,
   window: page,
   testUserData,
@@ -132,6 +140,8 @@ test("entry actions work from the list, the actions button and the window edge",
   });
   const copy = menu.getByRole("menuitem", { name: /Kopieren|Copy/i });
   await expect(copy).toBeFocused();
+  await expect(copy).toHaveCSS("display", "flex");
+  await expect(menu.locator(".colors")).toHaveCSS("display", "flex");
   await page.keyboard.press("ArrowDown");
   const amber = menu.getByRole("menuitem", { name: /Bernstein|Amber/i });
   await expect(amber).toBeFocused();
@@ -143,15 +153,16 @@ test("entry actions work from the list, the actions button and the window edge",
     "1",
   );
 
-  const trigger = page.getByRole("button", {
-    name: /^(Eintragsaktionen|Entry actions)$/,
-  });
-  await trigger.click();
-  await expect(copy).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
   await list.press("ContextMenu");
   await expect(copy).toBeFocused();
+  const moreColors = menu.getByRole("menuitem", {
+    name: /Weitere Farbe|More colors/i,
+  });
+  await moreColors.click();
+  await expect(moreColors).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    menu.getByRole("menuitem", { name: /^(Anwenden|Apply)$/ }),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(list).toBeFocused();
 

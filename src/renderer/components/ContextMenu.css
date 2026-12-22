@@ -1,0 +1,124 @@
+.context-menu.entry-actions-menu {
+  width: min(320px, calc(100vw - 8px));
+  padding: 6px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+
+.context-menu.entry-actions-menu .menu-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 12px;
+  font-size: inherit;
+}
+
+.entry-actions-target-icon {
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+
+.entry-actions-target-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.entry-actions-target-text strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.context-menu.entry-actions-menu .item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  line-height: 1.35;
+}
+
+.context-menu.entry-actions-menu .item > span {
+  min-width: 0;
+}
+
+.entry-actions-icon {
+  flex: 0 0 16px;
+}
+
+.context-menu.entry-actions-menu .item .entry-actions-icon {
+  color: var(--color-text-secondary);
+}
+
+.context-menu.entry-actions-menu .item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.context-menu.entry-actions-menu .item:focus-visible,
+.context-menu.entry-actions-menu .swatch:focus-visible,
+.context-menu.entry-actions-menu .custom-color button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.context-menu.entry-actions-menu .sep {
+  margin: 6px 4px;
+}
+
+.entry-actions-heading {
+  padding: 4px 10px 0;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.context-menu.entry-actions-menu .colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 9px 10px;
+}
+
+.context-menu.entry-actions-menu .swatch {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 15%);
+}
+
+.context-menu.entry-actions-menu .swatch:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 20%);
+}
+
+.context-menu.entry-actions-menu .custom-color {
+  flex-wrap: wrap;
+  padding: 6px 10px 8px;
+}
+
+.context-menu.entry-actions-menu .custom-color button:not(.swatch) {
+  padding: 5px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-paper);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.context-menu.entry-actions-menu .custom-color button:not(.swatch):hover {
+  background: var(--color-bg-hover);
+}

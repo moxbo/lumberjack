@@ -231,6 +231,7 @@
     "entryActions": "Entry actions",
     "oneEntry": "This entry",
     "selection": "Selection: {{count}} entries",
+    "marking": "Mark",
     "filterLogger": "Filter by logger “{{value}}”",
     "filterThread": "Filter by thread “{{value}}”",
     "moreColors": "More colors…",
