@@ -10,8 +10,6 @@ export interface ToolbarCountsProps {
   countTotal: number;
   countFiltered: number;
   countSelected: number;
-  menuOpen: boolean;
-  onEntryActions: (button: HTMLButtonElement) => void;
   lastFilterStats: FilterStats | null;
   entriesLength: number;
   clearing?: boolean;
@@ -23,8 +21,6 @@ function ToolbarCountsComponent({
   countTotal,
   countFiltered,
   countSelected,
-  menuOpen,
-  onEntryActions,
   lastFilterStats,
   entriesLength,
   clearing = false,
@@ -79,17 +75,6 @@ function ToolbarCountsComponent({
         </span>{" "}
         {t("toolbar.selected")}
       </span>
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-label={t("contextMenu.entryActions")}
-        title={t("contextMenu.entryActions")}
-        disabled={clearing || !countSelected}
-        onClick={(event) => onEntryActions(event.currentTarget)}
-      >
-        <WorkspaceIcon name="more" />
-      </button>
       <button
         id="btnClearLogs"
         onClick={onClearLogs}

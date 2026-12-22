@@ -2638,8 +2638,6 @@ export default function App(): JSX.Element {
             countTotal={countTotal}
             countFiltered={countFiltered}
             countSelected={countSelected}
-            menuOpen={ctxMenu.open}
-            onEntryActions={openSelectionMenu}
             lastFilterStats={lastFilterStats}
             entriesLength={entries.length}
             clearing={clearing}
