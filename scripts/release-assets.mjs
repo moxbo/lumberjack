@@ -5,7 +5,7 @@ import { appendFile, mkdir, readFile, rename, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
-import yaml from "js-yaml";
+import { JSON_SCHEMA, load } from "js-yaml";
 
 export function releaseAssets(tag) {
   if (!/^v\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(tag)) {
@@ -40,8 +40,8 @@ export async function verifyInstaller(dir, tag) {
   const [size] = await Promise.all(
     installer.map((name) => requireFile(dir, name)),
   );
-  const info = yaml.load(await readFile(path.join(dir, "latest.yml"), "utf8"), {
-    schema: yaml.JSON_SCHEMA,
+  const info = load(await readFile(path.join(dir, "latest.yml"), "utf8"), {
+    schema: JSON_SCHEMA,
   });
   const file = info?.files?.[0];
   if (
