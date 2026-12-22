@@ -126,7 +126,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         filter.setEnabled(true);
         filter.addMdcEntry("service", "payment");
       });
-      const dcChip = window.locator(".dc-filter-group .dc-filter");
+      await window.locator(".dc-filter-group-label").click();
+      const dcChip = window.locator(".dc-filter-popup .dc-filter");
       await expect(dcChip).toBeVisible();
       await expectReadableChip(dcChip);
       await dcChip.locator(".chip-remove").click();

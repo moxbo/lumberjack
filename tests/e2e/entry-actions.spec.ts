@@ -35,6 +35,7 @@ test("adopts a real trace ID but never installs a filter for a truncated ID", as
   await adopt.click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("normal");
+  await page.locator(".dc-filter-group-label").click();
   await page.getByRole("button", { name: /TraceID: trace42/i }).click();
   await rows.filter({ hasText: "retained" }).click({ button: "right" });
   await adopt.click();

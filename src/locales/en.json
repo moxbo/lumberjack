@@ -936,7 +936,9 @@
   "activeFilters": {
     "removeFilter": "Remove filter",
     "removeNamed": "Remove {{criterion}}",
-    "showMoreDc": "Show {{count}} more DC filters",
+    "showDc": "Active DC filters",
+    "dcCount": "{{count}} active DC filters",
+    "editDc": "Edit DC filters…",
     "marked": "Marked"
   },
   "filterStats": {

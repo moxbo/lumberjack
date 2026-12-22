@@ -10,7 +10,7 @@
 
 import { test, expect } from "./electron-fixtures";
 
-test("groups active DC filters and opens hidden criteria", async ({
+test("shows active DC filters in a compact removable list", async ({
   window,
 }) => {
   await window.waitForFunction(() =>
@@ -28,13 +28,26 @@ test("groups active DC filters and opens hidden criteria", async ({
   const group = window.getByRole("group", {
     name: /Diagnostic Context Filter/i,
   });
-  await expect(group.locator(".dc-filter")).toHaveCount(3);
-  await expect(group.locator(".dc-filter-group-label")).toContainText("4");
+  const trigger = group.locator(".dc-filter-group-label");
+  const popup = window.getByRole("region", {
+    name: /Aktive DC-Filter|Active DC filters/i,
+  });
+  await expect(trigger).toContainText("4");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(popup).toHaveCount(0);
+  expect((await group.boundingBox())!.width).toBeLessThan(100);
   await expect(window.getByText(/DC 4 (aktiv|active)/)).toHaveCount(0);
-  await group.getByRole("button", { name: /TraceID: a/i }).click();
-  await expect(group.locator(".dc-filter-group-label")).toContainText("3");
-  await expect(group.locator(".dc-filter")).toHaveCount(3);
-  await expect(group.getByText("d", { exact: true })).toBeVisible();
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(popup.locator(".dc-filter")).toHaveCount(4);
+  await popup.getByRole("button", { name: /TraceID: a/i }).click();
+  await expect(trigger).toContainText("3");
+  await expect(trigger).toBeFocused();
+  await expect(popup.locator(".dc-filter")).toHaveCount(3);
+  await expect(popup.getByText("d", { exact: true })).toBeVisible();
+  await window.keyboard.press("Escape");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(trigger).toBeFocused();
 
   await window.evaluate(() =>
     (window as any).ljDebug.DiagnosticContextFilter.activateMdcEntry(
@@ -42,7 +55,10 @@ test("groups active DC filters and opens hidden criteria", async ({
       "a",
     ),
   );
-  await group.getByRole("button", { name: /1 (weitere|more)/i }).click();
+  await trigger.click();
+  await popup
+    .getByRole("button", { name: /DC-Filter bearbeiten|Edit DC filters/i })
+    .click();
   await expect(window.locator(".modal h3")).toContainText(
     /Diagnostic Context Filter/i,
   );
