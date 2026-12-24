@@ -10,6 +10,9 @@ export function logTimestampMs(value: unknown): number | null {
       text === "0" || /^-?\d{11,}$/.test(text)
         ? Number(text)
         : Date.parse(text);
+    // Logback and Log4j separate milliseconds with a comma by default.
+    if (Number.isNaN(ms) && text.includes(","))
+      ms = Date.parse(text.replace(/(:\d{2}),(?=\d)/, "$1."));
   } else return null;
   return Number.isFinite(ms) && Math.abs(ms) <= 8.64e15 ? ms : null;
 }
