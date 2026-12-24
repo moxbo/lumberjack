@@ -11,11 +11,11 @@
  */
 
 import {
-  useState,
-  useRef,
-  useEffect,
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
+  useState,
 } from "preact/hooks";
 import type { ContextMenuState } from "../types/renderer";
 import type { RefObject } from "preact";
@@ -27,8 +27,7 @@ import type { PagedEntryMetadata } from "./useEntryManagement";
 import { compareByTimestampId } from "../utils/sort";
 import { findTraceId } from "../utils/mdc";
 import { matchesDcFilter } from "../utils/dcMatch";
-import type { PagedLogRepository } from "../store/paged/PagedLogRepository";
-import type { PagedTimestamp } from "../store/paged/types";
+import type { PagedLogRepository, PagedTimestamp } from "../store/paged";
 import { pagedLogRepository } from "../store/paged/session";
 import logger from "../utils/logger";
 import { loadFullEntry } from "../utils/entryPayload";
