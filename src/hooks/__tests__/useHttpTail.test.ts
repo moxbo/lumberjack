@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useHttpTail } from "../useHttpTail";
+import { secondsUntilNextPoll, useHttpTail } from "../useHttpTail";
 import type { ActiveHttpTail, HttpTailStatusPayload } from "../../types/ipc";
 
 const hooks = vi.hoisted(() => ({
@@ -31,6 +31,23 @@ vi.mock("preact/hooks", () => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("HTTP tail status", () => {
+  it("counts down from the interval of the next due tail", () => {
+    const tail = (nextPollAt: number | null, intervalMs = 2000) => ({
+      nextPollAt,
+      intervalMs,
+    });
+    const at = (now: number) => secondsUntilNextPoll([tail(12_000)], now);
+    expect([10_000, 10_999, 11_000, 12_000, 13_000].map(at)).toEqual([
+      2, 2, 1, 0, 0,
+    ]);
+    // Main and renderer clocks may differ slightly.
+    expect(at(9_995)).toBe(2);
+    expect(
+      secondsUntilNextPoll([tail(20_000, 10_000), tail(12_000)], 10_000),
+    ).toBe(2);
+    expect(secondsUntilNextPoll([tail(null)], 10_000)).toBeNull();
+  });
+
   it("keeps a transfer-mode event that arrives before an older list response", async () => {
     hooks.states = [];
     hooks.effects = [];

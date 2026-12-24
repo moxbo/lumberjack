@@ -46,13 +46,26 @@ function getApi(): ApiShape | undefined {
   return w.api;
 }
 
+/** Whole seconds until the earliest poll, never more than that tail's interval. */
+export function secondsUntilNextPoll(
+  tails: readonly Pick<ActiveHttpTail, "nextPollAt" | "intervalMs">[],
+  now = Date.now(),
+): number | null {
+  const seconds = tails.flatMap(({ nextPollAt, intervalMs }) =>
+    nextPollAt == null
+      ? []
+      : [Math.ceil(Math.min(nextPollAt - now, intervalMs) / 1000)],
+  );
+  return seconds.length ? Math.max(0, Math.min(...seconds)) : null;
+}
+
 interface UseHttpTailOptions {
   onStatus?: (payload: HttpTailStatusPayload) => void;
 }
 
 export function useHttpTail(options: UseHttpTailOptions = {}) {
   const [tails, setTails] = useState<ActiveHttpTail[]>([]);
-  const [now, setNow] = useState(() => Date.now());
+  const [nextPollSeconds, setNextPollSeconds] = useState<number | null>(null);
   const transferModesRef = useRef(new Map<number, HttpTailTransferMode>());
   // Stable ref so consumers can pass inline arrow functions without
   // tearing down the IPC subscription on every render of the parent.
@@ -138,17 +151,15 @@ export function useHttpTail(options: UseHttpTailOptions = {}) {
   }, [refresh]);
 
   useEffect(() => {
+    const update = () => setNextPollSeconds(secondsUntilNextPoll(tails));
+    update();
     if (tails.length === 0) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(update, 250);
     return () => window.clearInterval(timer);
-  }, [tails.length]);
+  }, [tails]);
 
   const status = useMemo(() => {
     const pausedCount = tails.filter((tail) => tail.paused).length;
-    const scheduled = tails
-      .map((tail) => tail.nextPollAt)
-      .filter((value): value is number => typeof value === "number");
-    const nextPollAt = scheduled.length > 0 ? Math.min(...scheduled) : null;
     const pausedIntervalMs =
       tails.find((tail) => tail.paused)?.intervalMs ??
       tails[0]?.intervalMs ??
@@ -157,13 +168,9 @@ export function useHttpTail(options: UseHttpTailOptions = {}) {
       pausedCount,
       fullResponseCount: tails.filter((tail) => tail.transferMode === "full")
         .length,
-      nextPollSeconds:
-        nextPollAt == null
-          ? null
-          : Math.max(0, Math.ceil((nextPollAt - now) / 1000)),
       pausedIntervalSeconds: Math.max(1, Math.ceil(pausedIntervalMs / 1000)),
     };
-  }, [now, tails]);
+  }, [tails]);
 
   const start = useCallback(
     async (
@@ -205,5 +212,5 @@ export function useHttpTail(options: UseHttpTailOptions = {}) {
     [refresh],
   );
 
-  return { tails, start, stop, refresh, ...status };
+  return { tails, start, stop, refresh, nextPollSeconds, ...status };
 }
