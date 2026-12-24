@@ -1,4 +1,4 @@
-import { test, expect, openLogFiles } from "./electron-fixtures";
+import { expect, openLogFiles, test } from "./electron-fixtures";
 import { writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
@@ -231,8 +231,11 @@ test("keeps search, filters and real inspector data usable in both layouts", asy
   await expect(window.getByRole("tabpanel")).toContainText(
     "SocketTimeoutException",
   );
-  await window.getByRole("tab", { name: /Kontext|Context/ }).click();
+  await window
+    .getByRole("tab", { name: /Nachricht|Message/, exact: true })
+    .click();
   await expect(window.getByRole("tabpanel")).toContainText("request-1");
+  await expect(window.getByRole("tabpanel")).toContainText("request-42");
   await expect(
     window.getByRole("tab", { name: /Rohdaten|Raw data/ }),
   ).toHaveCount(0);

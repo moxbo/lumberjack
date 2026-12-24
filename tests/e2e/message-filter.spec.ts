@@ -5,14 +5,14 @@
  * and escape mechanism for literal special characters.
  */
 
-import { test, expect } from "./electron-fixtures";
+import { expect, test } from "./electron-fixtures";
 
 test.describe("Message Filter", () => {
   test.beforeEach(async ({ window }) => {
     // Wait for app to be ready
     await window.waitForSelector("#app", { state: "visible", timeout: 30000 });
-    // Give the app more time to fully render
-    await window.waitForTimeout(1000);
+    // The filter fields are disabled while their panel is collapsed.
+    await window.locator(".filter-toggle-btn").click();
   });
 
   test("message filter input should be visible and enabled", async ({

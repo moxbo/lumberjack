@@ -5,7 +5,7 @@
  * of the application are running simultaneously.
  */
 
-import { test as base, expect } from "@playwright/test";
+import { expect, test } from "./electron-fixtures";
 import { _electron as electron, ElectronApplication, Page } from "playwright";
 import * as path from "path";
 import * as fs from "fs";
@@ -25,13 +25,15 @@ if (!fs.existsSync(mainPath)) {
 }
 
 async function launchApp(
+  userData: string,
   extraArgs: string[] = [],
 ): Promise<{ app: ElectronApplication; window: Page }> {
   const isCI = process.env.CI === "true" || process.env.CI === "1";
 
   const app = await electron.launch({
     args: [
-      mainPath,
+      // The preload script is resolved relative to the project directory.
+      projectRoot,
       ...extraArgs,
       ...(isCI
         ? [
@@ -47,6 +49,7 @@ async function launchApp(
       ...process.env,
       NODE_ENV: "test",
       LUMBERJACK_E2E_TEST: "1",
+      LUMBERJACK_E2E_USER_DATA: userData,
       LUMBERJACK_DISABLE_GPU: isCI ? "1" : "0",
     },
     timeout: isCI ? 120000 : 60000,
@@ -58,15 +61,14 @@ async function launchApp(
   return { app, window };
 }
 
-// Use base test to avoid fixture conflicts
-const test = base;
-
 test.describe("Multi-Instance Input Behavior", () => {
-  test("secondary instance uses isolated Chromium session storage", async () => {
-    const { app: app1, window: window1 } = await launchApp();
+  test("secondary instance uses isolated Chromium session storage", async ({
+    testUserData,
+  }) => {
+    const { app: app1, window: window1 } = await launchApp(testUserData);
 
     try {
-      const { app: app2, window: window2 } = await launchApp([
+      const { app: app2, window: window2 } = await launchApp(testUserData, [
         "--multi-instance",
         "--new-window",
       ]);
@@ -135,9 +137,11 @@ test.describe("Multi-Instance Input Behavior", () => {
     }
   });
 
-  test("input should work after launching second instance with --multi-instance flag", async () => {
+  test("input should work after launching second instance with --multi-instance flag", async ({
+    testUserData,
+  }) => {
     // Launch first instance
-    const { app: app1, window: window1 } = await launchApp();
+    const { app: app1, window: window1 } = await launchApp(testUserData);
 
     try {
       // Wait for first instance to be ready
@@ -147,7 +151,7 @@ test.describe("Multi-Instance Input Behavior", () => {
       });
 
       // Launch second instance with multi-instance flag
-      const { app: app2, window: window2 } = await launchApp([
+      const { app: app2, window: window2 } = await launchApp(testUserData, [
         "--multi-instance",
         "--new-window",
       ]);
@@ -201,9 +205,11 @@ test.describe("Multi-Instance Input Behavior", () => {
     }
   });
 
-  test("keyboard input should be correctly routed to focused input across instances", async () => {
+  test("keyboard input should be correctly routed to focused input across instances", async ({
+    testUserData,
+  }) => {
     // Launch first instance
-    const { app: app1, window: window1 } = await launchApp();
+    const { app: app1, window: window1 } = await launchApp(testUserData);
 
     try {
       await window1.waitForSelector("#app", {
@@ -212,7 +218,7 @@ test.describe("Multi-Instance Input Behavior", () => {
       });
 
       // Launch second instance
-      const { app: app2, window: window2 } = await launchApp([
+      const { app: app2, window: window2 } = await launchApp(testUserData, [
         "--multi-instance",
         "--new-window",
       ]);
@@ -270,8 +276,10 @@ test.describe("Multi-Instance Input Behavior", () => {
     }
   });
 
-  test("input focus should not be lost when switching between instances", async () => {
-    const { app: app1, window: window1 } = await launchApp();
+  test("input focus should not be lost when switching between instances", async ({
+    testUserData,
+  }) => {
+    const { app: app1, window: window1 } = await launchApp(testUserData);
 
     try {
       await window1.waitForSelector("#app", {
@@ -279,7 +287,7 @@ test.describe("Multi-Instance Input Behavior", () => {
         timeout: 30000,
       });
 
-      const { app: app2, window: window2 } = await launchApp([
+      const { app: app2, window: window2 } = await launchApp(testUserData, [
         "--multi-instance",
         "--new-window",
       ]);

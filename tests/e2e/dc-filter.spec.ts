@@ -8,7 +8,7 @@
  * - Filtering log entries by MDC values
  */
 
-import { test, expect } from "./electron-fixtures";
+import { expect, test } from "./electron-fixtures";
 
 test("shows active DC filters in a compact removable list", async ({
   window,
@@ -79,9 +79,10 @@ test.describe("DC Filter", () => {
     await window.waitForTimeout(1000);
   });
 
-  test("DC filter button should be visible in the toolbar", async ({
+  test("DC filter button should be visible in the filter panel", async ({
     window,
   }) => {
+    await window.locator(".filter-toggle-btn").click();
     // Look for the DC filter button (it shows "DC" text or has dc-related data attribute)
     const dcFilterButton = window.locator('button:has-text("DC")').first();
     await expect(dcFilterButton).toBeVisible({ timeout: 10000 });
