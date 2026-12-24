@@ -26,7 +26,9 @@ You will be credited in the disclosure if you wish.
 
 **Certificate checks:** HTTP sources and Elasticsearch can skip certificate validation. This makes the connection vulnerable to interception, so use it only for test systems.
 
-**Credentials:** The Elasticsearch password is encrypted with the operating system's credential protection. If the system offers none, Lumberjack uses AES-256-GCM with a key derived from a local path. That fallback does not protect against someone who can read your files. The `Authorization` header of an HTTP tail is currently saved unencrypted in `settings.json`, so prefer short-lived tokens with read-only access.
+**Credentials:** The Elasticsearch password and the saved `Authorization` header are encrypted with the operating system's credential protection. If the system offers none, Lumberjack uses AES-256-GCM with a key derived from a local path. That fallback does not protect against someone who can read your files.
+
+Versions 1.1.2-beta.2 to 1.3.0-beta.2 saved the `Authorization` header of an HTTP tail unencrypted in `settings.json` and wrote it to the app log. Newer versions remove it from the settings file at startup, but not from existing logs. If you used such a header, renew the token and delete the old `main*.log` files.
 
 **Log contents:** Logs often contain personal or confidential data. Lumberjack stores loaded entries on disk while you work with them. The [privacy policy](docs/PRIVACY.md) explains where and for how long.
 

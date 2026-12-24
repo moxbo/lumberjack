@@ -17,8 +17,22 @@ import {
   migrateLegacyPollInterval,
 } from "../constants/settings";
 
+/** Request-only fields of settings:set. Older versions persisted some of them. */
+const WRITE_ONLY_KEYS = [
+  "elasticPassPlain",
+  "elasticPassClear",
+  "httpAuthHeaderPlain",
+  "httpAuthHeaderClear",
+] as const satisfies readonly (keyof Settings)[];
+
+const SECRET_KEYS: ReadonlySet<string> = new Set([
+  "elasticPassEnc",
+  "httpAuthHeaderEnc",
+] satisfies (keyof Settings)[]);
+
 function settingsWithDefaults(stored: Partial<Settings>): Settings {
-  const settings = migrateLegacyPollInterval(stored);
+  const settings: Partial<Settings> = { ...migrateLegacyPollInterval(stored) };
+  for (const key of WRITE_ONLY_KEYS) delete settings[key];
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
@@ -131,6 +145,11 @@ export class SettingsService {
       this.baseline = structuredClone(this.settings);
       this.loaded = true;
       log.info("Settings loaded successfully from", this.settingsPath);
+
+      // Do not leave plaintext secrets on disk until the next settings change.
+      if (WRITE_ONLY_KEYS.some((key) => Object.hasOwn(parsed, key))) {
+        await this.save();
+      }
     } catch (err) {
       log.error(
         "Error loading settings:",
@@ -469,7 +488,9 @@ export class SettingsService {
         const alphaVal = (prev as unknown as Record<string, unknown>)[key];
         const deltaVal = (next as unknown as Record<string, unknown>)[key];
         if (JSON.stringify(alphaVal) !== JSON.stringify(deltaVal)) {
-          changes[key] = { alpha: alphaVal, delta: deltaVal };
+          changes[key] = SECRET_KEYS.has(key)
+            ? { alpha: "[redacted]", delta: "[redacted]" }
+            : { alpha: alphaVal, delta: deltaVal };
         }
       }
       if (Object.keys(changes).length) {

@@ -16,12 +16,13 @@ const keychain = vi.hoisted(() => ({
   encryptStringAsync: vi.fn<Electron.SafeStorage["encryptStringAsync"]>(),
   decryptStringAsync: vi.fn<Electron.SafeStorage["decryptStringAsync"]>(),
 }));
+const logInfo = vi.hoisted(() => vi.fn());
 vi.mock("electron", () => ({
   app: { getPath: vi.fn() },
   safeStorage: keychain,
 }));
 vi.mock("electron-log/main", () => ({
-  default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  default: { debug: vi.fn(), info: logInfo, warn: vi.fn(), error: vi.fn() },
 }));
 
 let directory: string;
@@ -115,6 +116,44 @@ describe("stored secrets", () => {
     );
     expect(keychain.decryptStringAsync).not.toHaveBeenCalled();
   });
+
+  it("removes a plaintext auth header left by older versions while loading", async () => {
+    await fs.promises.writeFile(
+      settingsPath,
+      JSON.stringify({ tcpPort: 8443, httpAuthHeaderPlain: "Bearer fixture" }),
+    );
+    const service = new SettingsService();
+    await service.load();
+    expect(service.get()).not.toHaveProperty("httpAuthHeaderPlain");
+    const disk = await fs.promises.readFile(settingsPath, "utf8");
+    expect(disk).not.toContain("Bearer fixture");
+    expect(JSON.parse(disk)).toMatchObject({ tcpPort: 8443 });
+    expect(JSON.stringify(logInfo.mock.calls)).not.toContain("Bearer fixture");
+  });
+
+  it.each(["save", "saveSync"] as const)(
+    "never writes plaintext or logs secrets in %s",
+    async (save) => {
+      const service = new SettingsService();
+      await service.load();
+      service.update({
+        elasticPassEnc: "gcm1:password",
+        httpAuthHeaderEnc: "gcm1:header",
+        httpAuthHeaderPlain: "Bearer fixture",
+        elasticPassPlain: "fixture-password",
+      });
+      expect(await service[save]()).toBe(true);
+      const disk = await fs.promises.readFile(settingsPath, "utf8");
+      expect(JSON.parse(disk)).toMatchObject({
+        elasticPassEnc: "gcm1:password",
+        httpAuthHeaderEnc: "gcm1:header",
+      });
+      expect(disk).not.toMatch(/Bearer fixture|fixture-password/);
+      const logged = JSON.stringify(logInfo.mock.calls);
+      expect(logged).toContain("httpAuthHeaderEnc");
+      expect(logged).not.toMatch(/gcm1:|Bearer fixture|fixture-password/);
+    },
+  );
 
   it("does not downgrade to the fallback when OS encryption fails", async () => {
     keychain.isAsyncEncryptionAvailable.mockResolvedValueOnce(true);

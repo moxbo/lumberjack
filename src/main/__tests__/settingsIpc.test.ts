@@ -234,6 +234,27 @@ describe("settings IPC concurrency", () => {
   });
 });
 
+it("stores the HTTP auth header encrypted and clears it on request", async () => {
+  const settings = new SettingsService();
+  vi.spyOn(settings, "save").mockResolvedValue(true);
+  const encrypt = vi
+    .spyOn(settings, "encryptSecret")
+    .mockResolvedValue("encrypted-header");
+  register(settings, async () => {});
+  const stored = await handlers.settings!(undefined, {
+    httpAuthHeaderPlain: " Bearer fixture ",
+  });
+  expect(encrypt).toHaveBeenCalledExactlyOnceWith("Bearer fixture");
+  expect(stored.settings?.httpAuthHeaderEnc).toBe("encrypted-header");
+  expect(JSON.stringify(stored)).not.toContain("Bearer fixture");
+
+  const cleared = await handlers.settings!(undefined, {
+    httpAuthHeaderClear: true,
+  });
+  expect(cleared.settings?.httpAuthHeaderEnc).toBe("");
+  expect(cleared.settings).not.toHaveProperty("httpAuthHeaderClear");
+});
+
 it("drains accepted file writes before the relaunch exit bypasses will-quit", async () => {
   const barrier = deferred();
   register(

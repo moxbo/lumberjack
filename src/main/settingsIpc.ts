@@ -55,7 +55,13 @@ export function registerSettingsIpc({
         if (!patch || typeof patch !== "object")
           return { ok: false, error: t("main.errors.invalidPatch") };
 
-        const { elasticPassPlain, elasticPassClear, ...changes } = patch;
+        const {
+          elasticPassPlain,
+          elasticPassClear,
+          httpAuthHeaderPlain,
+          httpAuthHeaderClear,
+          ...changes
+        } = patch;
         const validation = settingsService.validate(changes);
         if (!validation.success) return { ok: false, error: validation.error };
 
@@ -64,6 +70,12 @@ export function registerSettingsIpc({
           else if (elasticPassPlain?.trim()) {
             changes.elasticPassEnc = await settingsService.encryptSecret(
               elasticPassPlain.trim(),
+            );
+          }
+          if (httpAuthHeaderClear) changes.httpAuthHeaderEnc = "";
+          else if (httpAuthHeaderPlain?.trim()) {
+            changes.httpAuthHeaderEnc = await settingsService.encryptSecret(
+              httpAuthHeaderPlain.trim(),
             );
           }
           settingsService.update(changes);

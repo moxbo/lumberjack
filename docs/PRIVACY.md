@@ -13,8 +13,7 @@ Lumberjack erhebt keine Nutzungsdaten. Es gibt keine Telemetrie, keine Werbung u
 | Geladene Log-Einträge | Datenbank im App-Ordner | Bis du die Logs leerst. Reste einer beendeten Sitzung löscht die App bei einem späteren Start. |
 | Originale großer Nachrichten | Temporärer Ordner des Systems, komprimiert | Bis du die Logs leerst oder das Fenster schließt |
 | Einstellungen, Filterprofile, Alert-Regeln und Suchverlauf | App-Ordner | Bis du sie löschst |
-| Elasticsearch-Passwort | In den Einstellungen, verschlüsselt | Bis du es löschst |
-| `Authorization`-Header für HTTP-Tail | In den Einstellungen, derzeit unverschlüsselt | Bis du ihn löschst |
+| Elasticsearch-Passwort und `Authorization`-Header für HTTP-Tail | In den Einstellungen, verschlüsselt | Bis du sie löschst |
 | Eigenes Protokoll der App | Log-Ordner | Wird ab 5 MB rotiert |
 | Absturzberichte | `Crashpad` im App-Ordner | Bis du sie löschst |
 
@@ -50,8 +49,7 @@ Lumberjack collects no usage data. There is no telemetry, no advertising and no 
 | Loaded log entries | Database in the app folder | You clear the logs. The app removes leftovers from a closed session on a later start. |
 | Originals of large messages | System temp folder, compressed | You clear the logs or close the window |
 | Settings, filter profiles, alert rules and search history | App folder | You delete them |
-| Elasticsearch password | In the settings, encrypted | You delete it |
-| `Authorization` header for HTTP tail | In the settings, currently unencrypted | You delete it |
+| Elasticsearch password and `Authorization` header for HTTP tail | In the settings, encrypted | You delete them |
 | The app's own log | Log folder | Rotated at 5 MB |
 | Crash reports | `Crashpad` in the app folder | You delete them |
 
