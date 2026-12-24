@@ -140,10 +140,13 @@ export function useEntryManagement({
       ...ingestionLimits,
     }),
   );
-  const producersRef = useRef(new Set<{ cancel: (error: Error) => void }>());
+  const producersRef = useRef(
+    new Set<{ cancel: (error: Error, cleared?: boolean) => void }>(),
+  );
 
   const generationRef = useRef(0);
   const operationTailRef = useRef<Promise<void> | null>(null);
+  const clearingRef = useRef<Promise<void> | null>(null);
   const queueRef = useRef<
     Array<{
       entries: any[];
@@ -154,14 +157,15 @@ export function useEntryManagement({
     }>
   >([]);
   const drainingRef = useRef(false);
-  const cancelPending = useCallback((error: Error) => {
+  const cancelPending = useCallback((error: Error, cleared = false) => {
     const queued = queueRef.current;
     queueRef.current = [];
     for (const batch of queued) {
       batch.entries = [];
       batch.reject(error);
     }
-    for (const producer of producersRef.current) producer.cancel(error);
+    for (const producer of producersRef.current)
+      producer.cancel(error, cleared);
     producersRef.current.clear();
   }, []);
   const pauseStorage = useCallback(
@@ -519,6 +523,13 @@ export function useEntryManagement({
       if (!mountedRef.current) {
         return Promise.reject(new Error("Log view is closed"));
       }
+      // Clearing must not look like a delivery failure, which stops live sources.
+      // Wait before registering originals, because clearing releases those.
+      if (options?.live && clearingRef.current) {
+        return clearingRef.current.then(() =>
+          appendEntriesAsync(newEntries, options),
+        );
+      }
       if (Array.isArray(newEntries))
         repositoryRef.current.registerPayloadReferences(newEntries);
       if (pausedErrorRef.current) {
@@ -550,10 +561,12 @@ export function useEntryManagement({
         const producer = {
           entries: newEntries,
           cancelled: false,
-          cancel: (error: Error) => {
+          cancel: (error: Error, cleared = false) => {
             producer.cancelled = true;
             producer.entries = [];
-            rejectProducer(error);
+            // Live entries received before the clear are discarded with the rest.
+            if (cleared && options?.live) resolveProducer(0);
+            else rejectProducer(error);
           },
         };
         newEntries = [];
@@ -658,6 +671,7 @@ export function useEntryManagement({
     pausedErrorRef.current = clearingError;
     cancelPending(
       new Error("Log append cancelled because entries were cleared"),
+      true,
     );
     metadataPublisherRef.current?.cancel();
     const previous = operationTailRef.current ?? Promise.resolve();
@@ -709,7 +723,12 @@ export function useEntryManagement({
           setClearPhase(null);
         }
       });
-    operationTailRef.current = operation.catch(() => undefined);
+    const settled = operation.catch(() => undefined);
+    operationTailRef.current = settled;
+    clearingRef.current = settled;
+    void settled.then(() => {
+      if (clearingRef.current === settled) clearingRef.current = null;
+    });
     return operation;
   }, [cancelPending, pauseStorage, publishMetadata]);
 

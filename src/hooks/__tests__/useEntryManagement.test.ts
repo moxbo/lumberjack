@@ -637,6 +637,61 @@ describe("getMetadataPublishDelay", () => {
       expect(render().entries.at(0)?.timestamp).toBe(3);
     });
 
+    it("discards live entries being written and keeps those arriving while clearing", async () => {
+      const hook = render();
+      await hook.appendEntriesAsync([input(1)]);
+      const live = { live: true };
+      const originalPut = vi
+        .mocked(pagedLogRepository.putMany)
+        .getMockImplementation()!;
+      let release!: () => void;
+      let started!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const writing = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      vi.mocked(pagedLogRepository.putMany).mockImplementationOnce(
+        async (entries) => {
+          started();
+          await gate;
+          return originalPut(entries);
+        },
+      );
+      const before = hook.appendEntriesAsync([input(2)], live);
+      await writing;
+      const clear = hook.clearEntries();
+      vi.mocked(pagedLogRepository.registerPayloadReferences).mockClear();
+      const during = hook.appendEntriesAsync([input(3)], live);
+      // Clearing releases registered originals, so the new ones must wait.
+      expect(
+        pagedLogRepository.registerPayloadReferences,
+      ).not.toHaveBeenCalled();
+      await expect(before).resolves.toBe(0);
+      expect(render().storageError).toBeNull();
+      release();
+      await clear;
+      await expect(during).resolves.toBe(1);
+      await vi.advanceTimersByTimeAsync(100);
+      const cleared = render();
+      expect(cleared.entries.length).toBe(1);
+      expect(cleared.entries.at(0)?.timestamp).toBe(3);
+      expect(cleared.liveEntryCount).toBe(1);
+    });
+
+    it("reports a failed clear to live entries that waited for it", async () => {
+      const hook = render();
+      await hook.appendEntriesAsync([input(1)]);
+      vi.mocked(pagedLogRepository.clear).mockRejectedValueOnce(
+        new Error("clear failed"),
+      );
+      const clear = hook.clearEntries().catch((error: unknown) => error);
+      const waiting = hook.appendEntriesAsync([input(2)], { live: true });
+      await expect(waiting).rejects.toThrow("clear failed");
+      expect(await clear).toBeInstanceOf(Error);
+    });
+
     it("rejects a superseded clear instead of allowing its caller to resume ingestion", async () => {
       const hook = render();
       await hook.appendEntriesAsync([input(1)]);

@@ -105,6 +105,9 @@ Live TCP reception, HTTP polling, HTTP tailing and file watching share a
 live-entry count and its limit; duplicate entries that are not stored do not
 consume additional capacity.
 
+**Clear Logs** keeps live sources running. Entries still being stored are discarded
+with the rest; entries arriving while clearing are added afterwards.
+
 When the limit is reached, live sources stop and existing logs remain available
 for searching and exporting. Nothing is automatically deleted. File imports,
 one-shot HTTP loads and Elasticsearch searches are exempt. Raise the limit or
