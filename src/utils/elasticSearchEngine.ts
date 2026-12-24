@@ -21,9 +21,31 @@ export interface ElasticSearchFormValues {
   level?: string;
   environment?: string;
   message?: string;
+  traceId?: string;
   environmentCase?: "original" | "lower" | "upper" | "case-sensitive";
   timestampField?: string;
   allowInsecureTLS?: boolean;
+}
+
+/** Related entries share a trace ID or, without one, surround a point in time. */
+export type RelatedLogsTarget =
+  { traceId: string } | { timestampMs: number; seconds: number };
+
+export function relatedLogsForm(
+  target: RelatedLogsTarget,
+  source: Pick<
+    ElasticSearchFormValues,
+    "index" | "timestampField" | "allowInsecureTLS"
+  >,
+): ElasticSearchFormValues {
+  if ("traceId" in target) return { ...source, traceId: target.traceId };
+  const { timestampMs, seconds } = target;
+  return {
+    ...source,
+    mode: "absolute",
+    from: new Date(timestampMs - seconds * 1000).toISOString(),
+    to: new Date(timestampMs + seconds * 1000).toISOString(),
+  };
 }
 
 export interface ElasticSearchResponse {
@@ -140,6 +162,7 @@ export async function executeElasticSearch(
     level: formVals.level,
     environment: formVals.environment,
     message: formVals.message,
+    traceId: formVals.traceId,
     environmentCase: formVals.environmentCase || "original",
     allowInsecureTLS: !!formVals.allowInsecureTLS,
     // optionale PIT-Optimierungen

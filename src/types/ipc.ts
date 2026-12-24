@@ -63,6 +63,8 @@ export interface LogEntry {
   signature?: string;
   _payloadMdcTruncated?: boolean;
   _messageSize?: number;
+  /** Retained previews carry the identity of the complete message. */
+  _messageHash?: string;
   /** Flag indicating this entry was truncated for display */
   _truncated?: boolean;
   traceId?: string | null;
@@ -292,6 +294,8 @@ export interface ElasticSearchOptions {
   logger?: string;
   level?: string;
   message?: string;
+  /** Exact trace ID, matched against all supported trace field names */
+  traceId?: string;
   application_name?: string;
   environment?: string;
   // Case handling for environment filters

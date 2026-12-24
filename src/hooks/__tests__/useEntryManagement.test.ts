@@ -115,6 +115,74 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe("cross-source deduplication", () => {
+  const event = {
+    timestamp: "2026-01-01T10:00:00.123Z",
+    logger: "app",
+    message: "paid",
+    mdc: { TraceID: "t1" },
+  };
+  const elastic = (id: string, changes: Partial<LogEntry> = {}): LogEntry => ({
+    ...event,
+    source: `elastic://logs/${id}`,
+    ...changes,
+  });
+  const related = { deduplicateAcrossSources: true };
+
+  it.each(["app.log", "https://host/logs", "tcp:1", "elastic://other/9"])(
+    "skips related entries already loaded from %s",
+    async (source) => {
+      const hook = render();
+      await hook.appendEntriesAsync([
+        input(1),
+        {
+          ...event,
+          source,
+          timestamp: String(Date.parse(event.timestamp)),
+          message: "paid\r\n",
+          logger: null,
+        },
+        input(Date.parse(event.timestamp) + 1),
+      ]);
+      await expect(
+        hook.appendEntriesAsync([elastic("1")], related),
+      ).resolves.toBe(0);
+    },
+  );
+
+  it("keeps distinct events and drops repeats within and across batches", async () => {
+    const hook = render();
+    await hook.appendEntriesAsync([{ ...event, source: "app.log" }]);
+    const batch = [
+      elastic("1", { message: "refunded" }),
+      elastic("2", { message: "refunded" }),
+      elastic("3", { mdc: { TraceID: "t2" } }),
+      elastic("4", { timestamp: "2026-01-01T10:00:00.124Z" }),
+      elastic("5", { logger: "other" }),
+    ];
+    await expect(hook.appendEntriesAsync(batch, related)).resolves.toBe(4);
+    await expect(hook.appendEntriesAsync(batch, related)).resolves.toBe(0);
+  });
+
+  it("compares complete messages, not retained previews", async () => {
+    const hook = render();
+    const retained = (hash: string) => ({
+      message: "preview",
+      _payloadRef: `ref-${hash}`,
+      _messageHash: hash,
+    });
+    await hook.appendEntriesAsync([
+      { ...event, source: "app.log", ...retained("a") },
+    ]);
+    await expect(
+      hook.appendEntriesAsync(
+        [elastic("1", retained("a")), elastic("2", retained("b"))],
+        related,
+      ),
+    ).resolves.toBe(1);
+  });
+});
+
 describe("getMetadataPublishDelay", () => {
   it("does not finalize a stale import or pause its replacement dataset", async () => {
     const hook = render();

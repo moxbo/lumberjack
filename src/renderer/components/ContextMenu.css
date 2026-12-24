@@ -66,7 +66,8 @@
 
 .context-menu.entry-actions-menu .item:focus-visible,
 .context-menu.entry-actions-menu .swatch:focus-visible,
-.context-menu.entry-actions-menu .custom-color button:focus-visible {
+.context-menu.entry-actions-menu .custom-color button:focus-visible,
+.context-menu.entry-actions-menu .time-windows button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
@@ -110,6 +111,14 @@
   padding: 6px 10px 8px;
 }
 
+.context-menu.entry-actions-menu .time-windows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.context-menu.entry-actions-menu .time-windows button,
 .context-menu.entry-actions-menu .custom-color button:not(.swatch) {
   padding: 5px 9px;
   border: 1px solid var(--color-border);
@@ -119,6 +128,7 @@
   cursor: pointer;
 }
 
+.context-menu.entry-actions-menu .time-windows button:hover,
 .context-menu.entry-actions-menu .custom-color button:not(.swatch):hover {
   background: var(--color-bg-hover);
 }

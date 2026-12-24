@@ -32,6 +32,8 @@ import type { PagedTimestamp } from "../store/paged/types";
 import { pagedLogRepository } from "../store/paged/session";
 import logger from "../utils/logger";
 import { loadFullEntry } from "../utils/entryPayload";
+import { logTimestampMs } from "../utils/logTimestamp";
+import type { RelatedLogsTarget } from "../utils/elasticSearchEngine";
 
 type PayloadRepository = Pick<
   PagedLogRepository,
@@ -48,6 +50,7 @@ export interface UseContextMenuActionsOptions {
   t: (key: string) => string;
   repository?: PayloadRepository;
   getMetadata: (id: number) => PagedEntryMetadata | undefined;
+  onLoadRelated: (target: RelatedLogsTarget) => Promise<void>;
 }
 
 export interface UseContextMenuActionsReturn {
@@ -77,6 +80,12 @@ export interface UseContextMenuActionsReturn {
 
   // MDC actions
   adoptTraceIds: () => void;
+
+  // Elasticsearch actions
+  canLoadByTrace: boolean;
+  canLoadByTime: boolean;
+  loadRelatedByTrace: () => Promise<void>;
+  loadRelatedByTime: (seconds: number) => void;
 }
 
 export function useContextMenuActions(
@@ -92,6 +101,7 @@ export function useContextMenuActions(
     t,
     repository = pagedLogRepository,
     getMetadata,
+    onLoadRelated,
   } = options;
 
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState>({
@@ -258,6 +268,44 @@ export function useContextMenuActions(
     })();
   }, [repository, targets, showAlert, t, closeContextMenu]);
 
+  const singleEntry = targets.length === 1 ? targets[0] : undefined;
+  const singleTimestamp = logTimestampMs(singleEntry?.timestamp);
+
+  const loadRelatedByTrace = async (): Promise<void> => {
+    if (!singleEntry) return;
+    const dataset = repository.databaseName;
+    closeContextMenu();
+    try {
+      let traceId = singleEntry.traceId;
+      // Only a clipped preview leaves the ID undecided.
+      if (traceId === undefined) {
+        const preview = (await repository.getPayloads([singleEntry._id])).get(
+          singleEntry._id,
+        );
+        const full = preview && (await loadFullEntry(preview));
+        traceId =
+          full?.mdc && typeof full.mdc === "object"
+            ? findTraceId(full.mdc as Record<string, unknown>)
+            : null;
+        if (repository.databaseName !== dataset) return;
+      }
+      if (!traceId) {
+        showAlert(t("contextMenu.noTraceIdForElastic"));
+        return;
+      }
+      await onLoadRelated({ traceId });
+    } catch (e) {
+      logger.warn("Resolving the trace ID failed:", e);
+      showAlert(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const loadRelatedByTime = (seconds: number): void => {
+    if (singleTimestamp === null) return;
+    closeContextMenu();
+    void onLoadRelated({ timestampMs: singleTimestamp, seconds });
+  };
+
   const copyTsMsg = useCallback(async (): Promise<void> => {
     const dataset = repository.databaseName;
     closeContextMenu();
@@ -312,7 +360,7 @@ export function useContextMenuActions(
     openContextMenu,
     openSelectionMenu,
     closeContextMenu,
-    singleEntry: targets.length === 1 ? targets[0] : undefined,
+    singleEntry,
     canRemoveMark: targets.some((entry) => Boolean(marksMap[entry.signature])),
     canAdoptTraceIds: targets.some(
       (entry) => entry.traceId === undefined || Boolean(entry.traceId),
@@ -326,5 +374,12 @@ export function useContextMenuActions(
     applyMarkColor,
     copyTsMsg,
     adoptTraceIds,
+    canLoadByTrace: singleEntry !== undefined && singleEntry.traceId !== null,
+    canLoadByTime:
+      singleEntry !== undefined &&
+      !singleEntry.traceId &&
+      singleTimestamp !== null,
+    loadRelatedByTrace,
+    loadRelatedByTime,
   };
 }

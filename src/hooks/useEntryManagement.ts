@@ -46,6 +46,7 @@ import {
   LiveIngestionLimitError,
 } from "../utils/liveIngestionLimit";
 import type { LogEntry } from "../types/ipc";
+import { withoutKnownEvents } from "../utils/crossSourceDedup";
 
 interface UseEntryManagementOptions {
   marksMap: Record<string, string>;
@@ -56,6 +57,8 @@ interface UseEntryManagementOptions {
 }
 
 interface AppendEntriesOptions {
+  /** Skip events already present from any source, not just the same one. */
+  deduplicateAcrossSources?: boolean;
   ignoreExistingForElastic?: boolean;
   onProgress?: (processed: number, total: number) => void;
   live?: boolean;
@@ -309,6 +312,14 @@ export function useEntryManagement({
           entry.signature = signature;
           return entry;
         });
+      if (options?.deduplicateAcrossSources) {
+        accepted = await withoutKnownEvents(
+          accepted,
+          metadataStoreRef.current.publish(),
+          (ids) => repository.getPayloads(ids),
+        );
+        assertActive();
+      }
       if (accepted.length === 0) return 0;
       const limit = liveEntryLimitRef.current;
       const remaining = Math.max(0, limit - liveEntryCountRef.current);

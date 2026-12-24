@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { ElasticSearchOptions } from "../../src/types/ipc";
 import { expect, openLogFiles, test } from "./electron-fixtures";
 
 test("adopts a real trace ID but never installs a filter for a truncated ID", async ({
@@ -29,7 +30,7 @@ test("adopts a real trace ID but never installs a filter for a truncated ID", as
   );
   await openLogFiles(electronApp, [file]);
   const rows = page.locator(".list .row");
-  const adopt = page.getByRole("menuitem", { name: /Trace.?ID/i });
+  const adopt = page.getByRole("menuitem", { name: /TraceID.*MDC/i });
   await expect(rows).toHaveCount(2);
   await rows.filter({ hasText: "normal" }).click({ button: "right" });
   await adopt.click();
@@ -75,7 +76,7 @@ test("actions target the clicked selection and only offer usable fields", async 
     name: /Entry actions|Eintragsaktionen/,
   });
   const loggerAction = menu.getByRole("menuitem", { name: /Logger/i });
-  const traceAction = menu.getByRole("menuitem", { name: /Trace.?ID/i });
+  const traceAction = menu.getByRole("menuitem", { name: /TraceID.*MDC/i });
   const removeMark = menu.getByRole("menuitem", {
     name: /Remove mark|Markierung löschen/i,
   });
@@ -180,4 +181,78 @@ test("entry actions work from the list and the window edge", async ({
   const bounds = await menu.boundingBox();
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.x);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.y);
+});
+
+test("loads related Elasticsearch logs by trace or time without duplicating file rows", async ({
+  electronApp,
+  window: page,
+  testUserData,
+}) => {
+  const file = join(testUserData, "related.ndjson");
+  await writeFile(
+    file,
+    [
+      {
+        "@timestamp": "2026-01-01T10:00:00.000Z",
+        logger: "app",
+        message: "traced row",
+        traceId: "trace42",
+      },
+      {
+        "@timestamp": "2026-01-01T11:00:00.000Z",
+        logger: "app",
+        message: "untraced row",
+      },
+    ]
+      .map((entry) => JSON.stringify(entry))
+      .join("\n"),
+  );
+  const requests = await electronApp.evaluateHandle(({ ipcMain }) => {
+    const calls: ElasticSearchOptions[] = [];
+    ipcMain.removeHandler("elastic:search");
+    ipcMain.handle("elastic:search", (_event, query: ElasticSearchOptions) => {
+      calls.push(query);
+      const [timestamp, known] = query.traceId
+        ? ["2026-01-01T10:00:00Z", "traced row"]
+        : ["2026-01-01T11:00:00Z", "untraced row"];
+      return {
+        ok: true,
+        hasMore: false,
+        entries: [known, `related to ${known}`].map((message, index) => ({
+          source: `elastic://logs/${known}-${index}`,
+          timestamp,
+          logger: "app",
+          message,
+          mdc: query.traceId ? { TraceID: query.traceId } : {},
+        })),
+      };
+    });
+    return calls;
+  });
+  try {
+    await openLogFiles(electronApp, [file]);
+    const rows = page.locator(".list .row");
+    await expect(rows).toHaveCount(2);
+    const windowAction = page.getByRole("menuitem", { name: /±30 / });
+
+    await rows.filter({ hasText: "traced row" }).first().click({
+      button: "right",
+    });
+    await expect(windowAction).toHaveCount(0);
+    await page.getByRole("menuitem", { name: /TraceID.*Elastic/i }).click();
+    await expect(rows).toHaveCount(3);
+
+    await rows.filter({ hasText: "untraced row" }).click({ button: "right" });
+    await windowAction.click();
+    await expect(rows).toHaveCount(4);
+
+    const [trace, time] = await requests.jsonValue();
+    expect(trace?.traceId).toBe("trace42");
+    expect(time).toMatchObject({
+      from: "2026-01-01T10:59:30.000Z",
+      to: "2026-01-01T11:00:30.000Z",
+    });
+  } finally {
+    await requests.dispose();
+  }
 });

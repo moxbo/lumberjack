@@ -191,4 +191,29 @@ describe("Elasticsearch 6 pagination", () => {
       },
     });
   });
+
+  it("queries a trace ID as a phrase in top-level and nested fields", async () => {
+    requests.length = 0;
+    await fetchElasticPitPage({
+      url: baseUrl,
+      index: "logs",
+      traceId: "abc-123",
+    });
+    const body = requests.find((request) =>
+      request.url.startsWith("/logs/_search"),
+    )?.body as { query: { bool: { must: unknown[] } } };
+    expect(body.query.bool.must).toContainEqual({
+      multi_match: {
+        query: "abc-123",
+        type: "phrase",
+        lenient: true,
+        fields: expect.arrayContaining([
+          "traceId",
+          "trace.id",
+          "mdc.TraceID",
+          "labels.trace_id",
+        ]) as unknown,
+      },
+    });
+  });
 });

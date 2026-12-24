@@ -1816,6 +1816,7 @@ export function registerIpcHandlers(
           application_name: mergedOpts.application_name,
           logger: mergedOpts.logger,
           level: mergedOpts.level,
+          traceId: mergedOpts.traceId,
           environment: mergedOpts.environment,
           allowInsecureTLS: !!mergedOpts.allowInsecureTLS,
           searchAfter: Array.isArray(mergedOpts.searchAfter)

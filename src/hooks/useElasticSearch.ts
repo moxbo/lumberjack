@@ -6,6 +6,8 @@
  *  - handleElasticApply: run a new search (append or replace mode) and
  *    auto-page up to the elasticSize budget.
  *  - esLoadMore: load the remaining hits ("load more" button).
+ *  - loadRelatedLogs: append entries sharing a trace ID or a time window,
+ *    without touching the pagination of the main search.
  *  - appendElasticCapped: append a batch capped to the remaining budget.
  *  - resetElasticSearchState / closePitQuiet: used by the clear-logs flow.
  *
@@ -21,24 +23,33 @@ import type { ElasticFormState } from "../types/renderer";
 import {
   elasticSearch as typedElasticSearch,
   elasticClosePit as typedElasticClosePit,
+  getSettings,
   patchSettings,
 } from "../utils/typedApi";
 import {
   assertElasticPaginationProgress,
   ElasticPaginationStalledError,
   executeElasticSearch,
+  relatedLogsForm,
+  type RelatedLogsTarget,
 } from "../utils/elasticSearchEngine";
 
 export interface UseElasticSearchOptions {
   entries: MetadataSnapshot;
   appendEntries: (
     entries: LogEntry[],
-    options?: { ignoreExistingForElastic?: boolean },
+    options?: {
+      ignoreExistingForElastic?: boolean;
+      deduplicateAcrossSources?: boolean;
+    },
   ) => Promise<number>;
   elasticUrl: string;
   elasticSize: number;
   withBusy: (fn: () => Promise<void>) => Promise<void>;
   showAlert: (msg: string) => void;
+  showInfo: (msg: string) => void;
+  /** Index used before the first search of this session. */
+  defaultIndex: string;
   handleFeatureError: (msg: string) => boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
   addToHistory: (kind: "app" | "env" | "index", val: string) => void;
@@ -53,6 +64,8 @@ export function useElasticSearch({
   elasticSize,
   withBusy,
   showAlert,
+  showInfo,
+  defaultIndex,
   handleFeatureError,
   t,
   addToHistory,
@@ -73,6 +86,7 @@ export function useElasticSearch({
   const [esPitSessionId, setEsPitSessionId] = useState<string | null>(null);
   const [esBusy, setEsBusy] = useState<boolean>(false);
   const esLoadMoreRunningRef = useRef(false);
+  const relatedRunningRef = useRef(false);
 
   const esElasticCountAll = entries.elasticCount;
 
@@ -272,6 +286,71 @@ export function useElasticSearch({
     }
   };
 
+  async function loadRelatedLogs(target: RelatedLogsTarget): Promise<void> {
+    if (relatedRunningRef.current) return;
+    relatedRunningRef.current = true;
+    const session: { pit: string | null } = { pit: null };
+    try {
+      await withBusy(async () => {
+        const form = relatedLogsForm(target, {
+          index: lastEsForm?.index || defaultIndex,
+          timestampField:
+            lastEsForm?.timestampField ??
+            (await getSettings())?.lastTimestampField,
+          allowInsecureTLS: lastEsForm?.allowInsecureTLS,
+        });
+        let added = 0;
+        let loaded = 0;
+        let hasMore = false;
+        await executeElasticSearch(form, "append", {
+          elasticUrl,
+          elasticSize,
+          search: typedElasticSearch,
+          appendCapped: async (batch, available) => {
+            const page = batch.slice(0, available);
+            added += await appendEntries(page, {
+              deduplicateAcrossSources: true,
+            });
+            return page.length;
+          },
+          onReplaceReset: () => {},
+          setHasMore: (value) => {
+            hasMore = value;
+          },
+          setNextSearchAfter: () => {},
+          setPitSessionId: (value) => {
+            session.pit = value;
+          },
+          setTotal: () => {},
+          resetLoaded: () => {},
+          addLoaded: (count) => {
+            loaded += count;
+          },
+          onError: (message) => {
+            throw new Error(message);
+          },
+          errorUnknownText: t("status.errorUnknown"),
+        });
+        const result = t("status.relatedLoaded", { added, loaded });
+        showInfo(
+          hasMore ? `${result} ${t("status.relatedLimitReached")}` : result,
+        );
+      });
+    } catch (e) {
+      logger.error("[Elastic] Loading related entries failed:", e);
+      const message = e instanceof Error ? e.message : String(e);
+      if (!handleFeatureError(message))
+        showAlert(t("status.elasticError", { message }));
+    } finally {
+      relatedRunningRef.current = false;
+      if (session.pit) {
+        const closed = await typedElasticClosePit(session.pit);
+        if (!closed.ok)
+          logger.warn("Closing related-entry search failed:", closed.error);
+      }
+    }
+  }
+
   // Elastic-Suchzustand zurücksetzen (verwendet vom "Logs leeren"-Flow).
   function resetElasticSearchState(): void {
     setEsHasMore(false);
@@ -310,6 +389,7 @@ export function useElasticSearch({
     appendElasticCapped,
     esLoadMore,
     handleElasticApply,
+    loadRelatedLogs,
     resetElasticSearchState,
     closePitQuiet,
   };

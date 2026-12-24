@@ -26,6 +26,7 @@ const RESERVED_STD_FIELDS = new Set([
   "_fullMessage",
   "_truncated",
   "_messageSize",
+  "_messageHash",
   "_payloadRef",
   "_payloadMdcTruncated",
   "_hasStack",
@@ -47,6 +48,12 @@ export function findTraceId(raw: Record<string, unknown>): string | null {
     ) {
       return value.trim();
     }
+  }
+  // ECS documents may nest the ID as { trace: { id } }.
+  const trace = raw.trace;
+  if (trace && typeof trace === "object" && "id" in trace) {
+    const id = trace.id;
+    if (typeof id === "string" && id.trim()) return id.trim();
   }
   return null;
 }

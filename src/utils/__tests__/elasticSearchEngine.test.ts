@@ -3,6 +3,7 @@ import {
   assertElasticPaginationProgress,
   ElasticPaginationStalledError,
   executeElasticSearch,
+  relatedLogsForm,
   type ExecuteElasticSearchDeps,
 } from "../elasticSearchEngine";
 
@@ -32,6 +33,36 @@ function createDeps(
 }
 
 describe("executeElasticSearch", () => {
+  it("requests related entries by trace without a range, or by a time window", async () => {
+    const deps = createDeps(async (batch) => batch.length);
+    const source = { index: "logs-*", timestampField: "event.created" };
+    await executeElasticSearch(
+      relatedLogsForm({ traceId: "t1" }, source),
+      "append",
+      deps,
+    );
+    await executeElasticSearch(
+      relatedLogsForm(
+        { timestampMs: Date.parse("2026-01-01T00:00:10Z"), seconds: 30 },
+        source,
+      ),
+      "append",
+      deps,
+    );
+    const [[trace], [time]] = vi.mocked(deps.search).mock.calls as [
+      [Record<string, unknown>],
+      [Record<string, unknown>],
+    ];
+    expect(trace).toMatchObject({ ...source, traceId: "t1" });
+    expect(trace.from ?? trace.to ?? trace.duration).toBeUndefined();
+    expect(time).toMatchObject({
+      ...source,
+      from: "2025-12-31T23:59:40.000Z",
+      to: "2026-01-01T00:00:40.000Z",
+    });
+    expect(time.traceId).toBeUndefined();
+  });
+
   it.each([
     { mode: "relative", duration: "15m" },
     { mode: "absolute", from: "2026-01-01T10:00", to: "2026-01-01T11:00" },

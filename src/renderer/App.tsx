@@ -114,7 +114,7 @@ import { FilterProgressStatus } from "./components/FilterProgressStatus";
 import { LiveIntakeStatus } from "./components/LiveIntakeStatus";
 import { WorkspaceToolbar, WorkspaceIcon } from "./components/WorkspaceToolbar";
 import { adjacentSearchMatch, searchMatchPositions } from "./progressiveSearch";
-import { EntryIdSnapshot } from "../utils/metadataSnapshot";
+import { EntryIdSnapshot } from "../utils/sortedSequence";
 import { MappedSequence } from "../utils/readonlySequence";
 import { JSX } from "preact/jsx-runtime";
 import { buildDemoEntries, LOGBACK_TCP_SNIPPET } from "./onboardingData";
@@ -625,6 +625,7 @@ export default function App(): JSX.Element {
     esPct,
     esLoadMore,
     handleElasticApply,
+    loadRelatedLogs,
     resetElasticSearchState,
     closePitQuiet,
   } = useElasticSearch({
@@ -634,6 +635,8 @@ export default function App(): JSX.Element {
     elasticSize,
     withBusy,
     showAlert,
+    showInfo: (message) => toaster.info(message, 6000),
+    defaultIndex: histIndex[0] || "",
     handleFeatureError,
     t,
     addToHistory,
@@ -713,7 +716,12 @@ export default function App(): JSX.Element {
     applyMarkColor,
     copyTsMsg,
     adoptTraceIds,
+    canLoadByTrace,
+    canLoadByTime,
+    loadRelatedByTrace,
+    loadRelatedByTime,
   } = useContextMenuActions({
+    onLoadRelated: loadRelatedLogs,
     selected,
     setSelected,
     marksMap,
@@ -2982,6 +2990,10 @@ export default function App(): JSX.Element {
         onAddCustomColor={addCustomColor}
         onAdoptTraceIds={adoptTraceIds}
         onCopyTsMsg={copyTsMsg}
+        canLoadByTrace={canLoadByTrace}
+        canLoadByTime={canLoadByTime}
+        onLoadByTrace={() => void loadRelatedByTrace()}
+        onLoadByTime={loadRelatedByTime}
       />
 
       {/* Hilfe-Dialog - lazy loaded */}

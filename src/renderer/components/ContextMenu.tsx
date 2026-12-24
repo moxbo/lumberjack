@@ -10,7 +10,7 @@ import "./ContextMenu.css";
 function ActionIcon({
   name,
 }: {
-  name: "entry" | "copy" | "remove" | "palette" | "filter" | "trace";
+  name: "entry" | "copy" | "remove" | "palette" | "filter" | "trace" | "load";
 }) {
   const paths = {
     entry: "M5 3h14v18H5zM8 8h8M8 12h8M8 16h5",
@@ -19,6 +19,7 @@ function ActionIcon({
     palette:
       "M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.5 1.5 0 0 1 1.1-2.6H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9ZM7.5 11h.01M9 7.5h.01M13 7h.01M16.5 9h.01",
     filter: "M3 4h18l-7 8v7l-4 2v-9z",
+    load: "M12 3v12M7 10l5 5 5-5M4 20h16",
     trace: "M4 6h5v5H4zM15 13h5v5h-5zM9 8.5h3a3 3 0 0 1 3 3V15",
   };
   return (
@@ -38,6 +39,8 @@ function ActionIcon({
     </svg>
   );
 }
+
+const RELATED_SECONDS = [5, 10, 30, 60, 300];
 
 interface ContextMenuProps {
   open: boolean;
@@ -59,6 +62,10 @@ interface ContextMenuProps {
   onAddCustomColor: (color: string) => void;
   onAdoptTraceIds: () => void;
   onCopyTsMsg: () => void;
+  canLoadByTrace: boolean;
+  canLoadByTime: boolean;
+  onLoadByTrace: () => void;
+  onLoadByTime: (seconds: number) => void;
 }
 
 export function ContextMenu({ open, ...props }: ContextMenuProps) {
@@ -84,6 +91,10 @@ function EntryActions({
   onAddCustomColor,
   onAdoptTraceIds,
   onCopyTsMsg,
+  canLoadByTrace,
+  canLoadByTime,
+  onLoadByTrace,
+  onLoadByTime,
 }: Omit<ContextMenuProps, "open">) {
   const { t } = useI18n();
   const colorInput = useRef<HTMLInputElement>(null);
@@ -278,6 +289,35 @@ function EntryActions({
           <ActionIcon name="trace" />
           <span>{t("contextMenu.adoptTraceIds")}</span>
         </button>
+      )}
+      {(canLoadByTrace || canLoadByTime) && (
+        <div className="sep" role="separator" />
+      )}
+      {canLoadByTrace && (
+        <button {...item} className="item" onClick={onLoadByTrace}>
+          <ActionIcon name="load" />
+          <span>{t("contextMenu.loadByTrace")}</span>
+        </button>
+      )}
+      {canLoadByTime && (
+        <>
+          <div className="entry-actions-heading">
+            {t("contextMenu.loadByTime")}
+          </div>
+          <div className="time-windows">
+            {RELATED_SECONDS.map((seconds) => (
+              <button
+                {...item}
+                key={seconds}
+                aria-label={t("contextMenu.loadByTimeWindow", { seconds })}
+                title={t("contextMenu.loadByTimeWindow", { seconds })}
+                onClick={() => onLoadByTime(seconds)}
+              >
+                ±{seconds} s
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

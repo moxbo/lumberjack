@@ -249,6 +249,59 @@ function buildElasticMessageQuery(expr, field = "message") {
   return parseOr();
 }
 
+// src/utils/dcMatch.ts
+var TRACE_KEY_VARIANTS = /* @__PURE__ */ new Set([
+  "traceid",
+  "trace_id",
+  "trace.id",
+  "trace-id",
+  "x-trace-id",
+  "x_trace_id",
+  "x.trace.id",
+  "trace"
+]);
+function normalizeTraceKeyName(k) {
+  const lk = String(k || "").trim().toLowerCase();
+  return TRACE_KEY_VARIANTS.has(lk) ? "TraceID" : null;
+}
+function canonicalDcKey(k) {
+  const raw = String(k || "").trim();
+  if (!raw) return "";
+  return normalizeTraceKeyName(raw) || raw;
+}
+function eventKeyVariantsForCanonical(k) {
+  const canon = normalizeTraceKeyName(k) || String(k || "").trim();
+  if (canon === "TraceID") {
+    return [
+      "TraceID",
+      "traceId",
+      "trace_id",
+      "trace.id",
+      "trace-id",
+      "x-trace-id",
+      "x_trace_id",
+      "x.trace.id",
+      "trace"
+    ];
+  }
+  return [canon];
+}
+function toSafeString(val) {
+  if (val == null) return "";
+  if (typeof val === "string") return val;
+  if (typeof val === "number" || typeof val === "boolean" || typeof val === "bigint") {
+    return String(val);
+  }
+  if (typeof val === "object" || typeof val === "function") {
+    try {
+      return JSON.stringify(val);
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
 // src/utils/estimatePayloadBytes.ts
 function estimatePayloadBytes(value, maxBytes = Number.MAX_SAFE_INTEGER) {
   let bytes = 0;
@@ -365,42 +418,6 @@ var LogLineSplitter = class {
   }
 };
 
-// src/utils/dcMatch.ts
-var TRACE_KEY_VARIANTS = /* @__PURE__ */ new Set([
-  "traceid",
-  "trace_id",
-  "trace.id",
-  "trace-id",
-  "x-trace-id",
-  "x_trace_id",
-  "x.trace.id",
-  "trace"
-]);
-function normalizeTraceKeyName(k) {
-  const lk = String(k || "").trim().toLowerCase();
-  return TRACE_KEY_VARIANTS.has(lk) ? "TraceID" : null;
-}
-function canonicalDcKey(k) {
-  const raw = String(k || "").trim();
-  if (!raw) return "";
-  return normalizeTraceKeyName(raw) || raw;
-}
-function toSafeString(val) {
-  if (val == null) return "";
-  if (typeof val === "string") return val;
-  if (typeof val === "number" || typeof val === "boolean" || typeof val === "bigint") {
-    return String(val);
-  }
-  if (typeof val === "object" || typeof val === "function") {
-    try {
-      return JSON.stringify(val);
-    } catch {
-      return "";
-    }
-  }
-  return "";
-}
-
 // src/utils/mdc.ts
 var RESERVED_STD_FIELDS = /* @__PURE__ */ new Set([
   "remarks",
@@ -428,6 +445,7 @@ var RESERVED_STD_FIELDS = /* @__PURE__ */ new Set([
   "_fullMessage",
   "_truncated",
   "_messageSize",
+  "_messageHash",
   "_payloadRef",
   "_payloadMdcTruncated",
   "_hasStack",
@@ -443,6 +461,11 @@ function findTraceId(raw) {
     if (canonicalDcKey(key) === "TraceID" && typeof value === "string" && value.trim()) {
       return value.trim();
     }
+  }
+  const trace = raw.trace;
+  if (trace && typeof trace === "object" && "id" in trace) {
+    const id = trace.id;
+    if (typeof id === "string" && id.trim()) return id.trim();
   }
   return null;
 }
@@ -1307,6 +1330,17 @@ function toIsoIfDate(v) {
     return void 0;
   }
 }
+var TRACE_QUERY_FIELDS = [
+  ...eventKeyVariantsForCanonical("TraceID"),
+  "TraceId",
+  "traceID",
+  "traceid"
+].flatMap((field) => [
+  field,
+  ...["mdc", "context", "properties", "labels"].map(
+    (parent) => `${parent}.${field}`
+  )
+]);
 function buildElasticSearchBody(opts) {
   const must = [];
   const filter = [];
@@ -1366,6 +1400,17 @@ function buildElasticSearchBody(opts) {
   );
   if (messageQuery) {
     must.push(messageQuery);
+  }
+  const traceId = safeString(opts.traceId).trim();
+  if (traceId) {
+    must.push({
+      multi_match: {
+        query: traceId,
+        type: "phrase",
+        fields: TRACE_QUERY_FIELDS,
+        lenient: true
+      }
+    });
   }
   const range = {};
   const dateFormat = opts.dateFormat;

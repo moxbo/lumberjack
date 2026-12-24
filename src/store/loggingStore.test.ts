@@ -14,6 +14,12 @@ describe("computeMdcFromRaw", () => {
     expect(mdc).toEqual({ requestId: "request-1" });
   });
 
+  it("recognizes the nested ECS trace ID", () => {
+    expect(computeMdcFromRaw({ trace: { id: "t1" } })).toEqual({
+      TraceID: "t1",
+    });
+  });
+
   it("normalizes scalar fields and merges nested context without exposing log metadata", () => {
     expect(
       computeMdcFromRaw({

@@ -49,6 +49,8 @@
     "running": "{{processed}} / {{total}} durchsucht"
   },
   "status": {
+    "relatedLoaded": "{{added}} neue Einträge aus Elastic nachgeladen ({{loaded}} Treffer abgerufen).",
+    "relatedLimitReached": "Das Ergebnislimit ist erreicht; weitere Treffer wurden nicht geladen.",
     "tcpActive": "TCP: Port {{port}} aktiv",
     "tcpStopped": "TCP gestoppt",
     "tcpError": "TCP-Fehler",
@@ -253,6 +255,10 @@
     "add": "Hinzufügen",
     "applyColorTooltip": "Ausgewählte Farbe anwenden",
     "addColorTooltip": "Farbe zur Palette hinzufügen (nur temporär)",
+    "loadByTrace": "Logs dieser TraceID aus Elastic nachladen",
+    "loadByTime": "Zeitraum aus Elastic nachladen",
+    "loadByTimeWindow": "Logs ±{{seconds}} Sekunden aus Elastic nachladen",
+    "noTraceIdForElastic": "Der Eintrag enthält keine Trace-ID. Bitte einen Zeitraum zum Nachladen wählen.",
     "adoptTraceIds": "TraceID in MDC-Filter übernehmen",
     "copyTsMsg": "Kopieren: Zeit und Message"
   },

@@ -49,6 +49,8 @@
     "running": "{{processed}} / {{total}} searched"
   },
   "status": {
+    "relatedLoaded": "Loaded {{added}} new entries from Elastic ({{loaded}} hits fetched).",
+    "relatedLimitReached": "The result limit was reached; further hits were not loaded.",
     "tcpActive": "TCP: Port {{port}} active",
     "tcpStopped": "TCP stopped",
     "tcpError": "TCP error",
@@ -253,6 +255,10 @@
     "add": "Add",
     "applyColorTooltip": "Apply selected color",
     "addColorTooltip": "Add color to palette (temporary only)",
+    "loadByTrace": "Load logs with this TraceID from Elastic",
+    "loadByTime": "Load time range from Elastic",
+    "loadByTimeWindow": "Load logs within ±{{seconds}} seconds from Elastic",
+    "noTraceIdForElastic": "The entry contains no trace ID. Choose a time range to load instead.",
     "adoptTraceIds": "Adopt TraceID to MDC filter",
     "copyTsMsg": "Copy: Time and Message"
   },

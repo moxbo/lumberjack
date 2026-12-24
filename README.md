@@ -75,6 +75,15 @@ They do not hide entries already in the workspace. An index can be queried by
 `event.created`, for example, even if a hit's displayed log timestamp is outside
 that range.
 
+**Load related Elasticsearch logs** from an entry's context menu. With a trace
+ID, Lumberjack loads all entries sharing it; without one, choose a window of
+±5 to ±300 seconds around the entry's displayed timestamp. The last used index
+and timestamp field apply (all indices if none); other search fields do not.
+Results are appended up to the configured Elasticsearch result size, and active
+list filters still apply. Events already loaded from Elasticsearch, HTTP, TCP or
+files are skipped if their time (to the millisecond) and complete message match
+and no known logger, thread or trace ID differs.
+
 **Statistics** shows the earliest and latest valid timestamps among the visible
 entries, not the current wall clock. Incoming visible rows can extend either
 end of that span. Hidden rows do not affect it; rows without a valid time still

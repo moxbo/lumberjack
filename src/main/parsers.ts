@@ -9,6 +9,7 @@ import http from "http";
 import log from "electron-log/main";
 import zlib from "zlib";
 import { buildElasticMessageQuery } from "../utils/esMessageQuery";
+import { eventKeyVariantsForCanonical } from "../utils/dcMatch";
 import {
   LogLineSplitter,
   MESSAGE_PREVIEW_LENGTH,
@@ -696,6 +697,7 @@ export interface ElasticsearchOptions {
   logger?: string;
   level?: string;
   message?: string;
+  traceId?: string;
   application_name?: string;
   environment?: string;
   // NEW: case handling for environment
@@ -1218,6 +1220,19 @@ function toIsoIfDate(v: unknown): string | undefined {
   }
 }
 
+// Elasticsearch field names are case-sensitive, unlike the MDC filter keys.
+const TRACE_QUERY_FIELDS = [
+  ...eventKeyVariantsForCanonical("TraceID"),
+  "TraceId",
+  "traceID",
+  "traceid",
+].flatMap((field) => [
+  field,
+  ...["mdc", "context", "properties", "labels"].map(
+    (parent) => `${parent}.${field}`,
+  ),
+]);
+
 function buildElasticSearchBody(opts: ElasticsearchOptions): AnyMap {
   const must: AnyMap[] = [];
   const filter: AnyMap[] = [];
@@ -1294,6 +1309,19 @@ function buildElasticSearchBody(opts: ElasticsearchOptions): AnyMap {
   );
   if (messageQuery) {
     must.push(messageQuery as AnyMap);
+  }
+
+  const traceId = safeString(opts.traceId).trim();
+  if (traceId) {
+    // lenient: a candidate field may be mapped to a non-text type.
+    must.push({
+      multi_match: {
+        query: traceId,
+        type: "phrase",
+        fields: TRACE_QUERY_FIELDS,
+        lenient: true,
+      },
+    });
   }
 
   // Zeitbereich – unterstütze explizites Format

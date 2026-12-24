@@ -10,6 +10,19 @@ interface SignatureEntry {
   source?: unknown;
 }
 
+/** Source-independent identity of the complete message, also for retained previews. */
+export function messageIdentity(entry: {
+  message?: unknown;
+  _fullMessage?: unknown;
+  _messageHash?: unknown;
+}): string {
+  if (typeof entry._messageHash === "string") return entry._messageHash;
+  const message = String(entry._fullMessage ?? entry.message ?? "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+  return hashEntryFields({}, message);
+}
+
 function legacySignatureMessage(entry: SignatureEntry): string {
   const message = String(entry._fullMessage ?? entry.message ?? "");
   return message.length > LEGACY_PREFIX_LENGTH
