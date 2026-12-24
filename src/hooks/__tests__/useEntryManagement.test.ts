@@ -7,6 +7,7 @@ import {
 import { pagedLogRepository } from "../../store/paged/session";
 import { IPC_BATCH_SIZE } from "../../constants";
 import type { IngestionLimits } from "../ingestionBudget";
+import type { LogEntry } from "../../types/ipc";
 import {
   DEFAULT_LIVE_ENTRY_LIMIT,
   LiveIngestionLimitError,
@@ -94,7 +95,7 @@ function render(
   });
 }
 
-function input(timestamp: number, message = `message-${timestamp}`) {
+function input(timestamp: number, message = `message-${timestamp}`): LogEntry {
   return { timestamp, message, source: "test.log" };
 }
 
@@ -363,9 +364,9 @@ describe("getMetadataPublishDelay", () => {
     it("keeps different long messages and deduplicates exact repeats within and across batches", async () => {
       const hook = render();
       const prefix = "x".repeat(12 * 1024);
-      const [a, b, c] = ["A", "B", "C"].map((suffix) =>
-        input(42, prefix + suffix),
-      );
+      const a = input(42, prefix + "A");
+      const b = input(42, prefix + "B");
+      const c = input(42, prefix + "C");
       await expect(hook.appendEntriesAsync([a, b, a])).resolves.toBe(2);
       await expect(hook.appendEntriesAsync([b, c, a])).resolves.toBe(1);
       const rows = await hook.repository.getPayloads([1, 2, 3]);

@@ -45,6 +45,7 @@ import {
   isValidLiveEntryLimit,
   LiveIngestionLimitError,
 } from "../utils/liveIngestionLimit";
+import type { LogEntry } from "../types/ipc";
 
 interface UseEntryManagementOptions {
   marksMap: Record<string, string>;
@@ -317,7 +318,7 @@ export function useEntryManagement({
       if (accepted.length === 0) throw new LiveIngestionLimitError(limit);
 
       try {
-        LoggingStore.addEvents(accepted as any);
+        LoggingStore.addEvents(accepted);
       } catch (error) {
         logger.error("LoggingStore.addEvents error:", error);
       }
@@ -476,7 +477,10 @@ export function useEntryManagement({
   }, [processBatch, pauseStorage]);
 
   const appendEntriesAsync = useCallback(
-    (newEntries: any[], options?: AppendEntriesOptions): Promise<number> => {
+    (
+      newEntries: LogEntry[],
+      options?: AppendEntriesOptions,
+    ): Promise<number> => {
       const generation = generationRef.current;
       if (!mountedRef.current) {
         return Promise.reject(new Error("Log view is closed"));
@@ -572,7 +576,7 @@ export function useEntryManagement({
   );
 
   const appendEntries = useCallback(
-    (newEntries: any[], options?: AppendEntriesOptions) => {
+    (newEntries: LogEntry[], options?: AppendEntriesOptions) => {
       const generation = generationRef.current;
       void appendEntriesAsync(newEntries, options).catch((error) => {
         if (error instanceof LiveIngestionLimitError) return;

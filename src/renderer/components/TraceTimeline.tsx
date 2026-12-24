@@ -11,19 +11,7 @@ import {
   useEffect,
 } from "preact/hooks";
 import { useI18n } from "../../utils/i18n";
-
-interface LogEntry {
-  _id?: number;
-  timestamp: string | number | Date | null;
-  level?: string | null;
-  logger?: string | null;
-  thread?: string | null;
-  message: string;
-  spanId?: string | null;
-  traceId?: string | null;
-  mdc?: Record<string, unknown>;
-  source?: string;
-}
+import type { LogEntry } from "../../types/ipc";
 
 interface TraceTimelineProps {
   entries: LogEntry[];

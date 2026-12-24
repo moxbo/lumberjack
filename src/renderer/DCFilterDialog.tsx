@@ -3,6 +3,7 @@ import { MDCListener } from "../store/mdcListener";
 import { DiagnosticContextFilter, dcEntryId } from "../store/dcFilter";
 import { LoggingStore } from "../store/loggingStore";
 import { useI18n } from "../utils/i18n";
+import type { TargetedKeyboardEvent } from "preact";
 
 // Dialog-Inhalt für den Diagnostic Context Filter
 export default function DCFilterDialog(): preact.JSX.Element {
@@ -56,11 +57,7 @@ export default function DCFilterDialog(): preact.JSX.Element {
       const el = keyDDRef.current;
       const btnEl = keyBtnRef.current;
       const inputEl = keyInputRef.current;
-      const eventWithPath = e as unknown as { composedPath?: () => unknown[] };
-      const path =
-        typeof eventWithPath.composedPath === "function"
-          ? eventWithPath.composedPath()
-          : [];
+      const path = e.composedPath();
       const tgt = e.target as Node | null;
       const isInside = (
         node: Node | null,
@@ -93,10 +90,7 @@ export default function DCFilterDialog(): preact.JSX.Element {
     function onDocClick(e: MouseEvent): void {
       if (!ctx.open) return;
       const el = ctxRef.current;
-      const path =
-        typeof (e as any).composedPath === "function"
-          ? (e as any).composedPath()
-          : [];
+      const path = e.composedPath();
       const tgt = e.target as Node | null;
       if (
         el &&
@@ -259,7 +253,7 @@ export default function DCFilterDialog(): preact.JSX.Element {
     return () => window.removeEventListener("keydown", onKey);
   }, [keyDD.open]);
 
-  function onValueKeyDown(e: KeyboardEvent): void {
+  function onValueKeyDown(e: TargetedKeyboardEvent<HTMLInputElement>): void {
     if (e.key === "F2") {
       e.preventDefault();
       const k = String(selectedKey || "").trim();
@@ -309,7 +303,7 @@ export default function DCFilterDialog(): preact.JSX.Element {
           <div class="form-field">
             <label>{t("dcFilterDialog.mdcKey")}</label>
             <div
-              ref={keyWrapRef as any}
+              ref={keyWrapRef}
               style="position:relative; display:flex; gap:6px; align-items:center;"
             >
               <input
@@ -317,14 +311,14 @@ export default function DCFilterDialog(): preact.JSX.Element {
                 type="text"
                 autocomplete="off"
                 value={selectedKey}
-                ref={keyInputRef as any}
+                ref={keyInputRef}
                 onInput={(e) => setSelectedKey(e.currentTarget.value)}
                 onClick={(e) => e.stopPropagation()}
                 placeholder={t("dcFilterDialog.keyPlaceholder")}
                 autoFocus
               />
               <button
-                ref={keyBtnRef as any}
+                ref={keyBtnRef}
                 title={t("dcFilterDialog.showKeysTooltip")}
                 onClick={(e) => {
                   // Toggle auf Click und Event nicht nach oben lassen, damit der globale Click-Closer nicht sofort schließt
@@ -338,7 +332,7 @@ export default function DCFilterDialog(): preact.JSX.Element {
               {/* Dropdown unter dem Wrapper anheften */}
               {keyDD.open && (
                 <div
-                  ref={keyDDRef as any}
+                  ref={keyDDRef}
                   className="history-dropdown"
                   onClick={(e) => e.stopPropagation()}
                   onWheel={(e) => {
@@ -408,10 +402,10 @@ export default function DCFilterDialog(): preact.JSX.Element {
             <div style="display:flex; gap:6px; align-items:center;">
               <input
                 class="bright-input"
-                ref={valueInputRef as any}
+                ref={valueInputRef}
                 value={val}
                 onInput={(e) => setVal(e.currentTarget.value)}
-                onKeyDown={(e) => onValueKeyDown(e as unknown as KeyboardEvent)}
+                onKeyDown={onValueKeyDown}
                 title={t("dcFilterDialog.valueTooltip")}
                 placeholder={t("dcFilterDialog.valuePlaceholder")}
               />
@@ -593,7 +587,7 @@ export default function DCFilterDialog(): preact.JSX.Element {
       {/* Kontextmenü */}
       {ctx.open && (
         <div
-          ref={ctxRef as any}
+          ref={ctxRef}
           class="context-menu"
           style={{ position: "fixed", left: ctx.x + "px", top: ctx.y + "px" }}
         >

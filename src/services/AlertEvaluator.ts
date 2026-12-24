@@ -40,7 +40,7 @@ export interface AlertEntryLike {
   level?: string | null;
   logger?: string | null;
   message?: string | null;
-  timestamp?: number | string | null;
+  timestamp?: number | string | Date | null;
 }
 
 export interface AlertEvent {

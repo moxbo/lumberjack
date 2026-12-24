@@ -21,9 +21,7 @@ export function levelClass(level: string | null | undefined): string {
 const timestampCache = new Map<string | number, string>();
 const MAX_TS_CACHE_SIZE = 5000;
 
-export function fmtTimestamp(
-  ts: string | number | Date | null | undefined,
-): string {
+export function fmtTimestamp(ts: unknown): string {
   if (ts == null || ts === "") return "-";
 
   // Nur string/number cachen, Date-Objekte nicht

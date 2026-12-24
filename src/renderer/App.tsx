@@ -16,6 +16,7 @@ import { FilterDiagnostics } from "./filterDiagnostics";
 import { useI18n } from "../utils/i18n";
 import { LoggingStore } from "../store/loggingStore";
 import type { CanonicalLogEntry } from "../store/paged";
+import type { LogEntry } from "../types/ipc";
 import { canonicalDcKey, DiagnosticContextFilter } from "../store/dcFilter";
 import { DragAndDropManager } from "../utils/dnd";
 import { logTimestampMs } from "../utils/logTimestamp";
@@ -1361,7 +1362,7 @@ export default function App(): JSX.Element {
                   marksMap[entrySignature(entry)] ||
                   (typeof entry._mark === "string" ? entry._mark : undefined) ||
                   "#3b82f6",
-                timestamp: fmtTimestamp(entry.timestamp as any),
+                timestamp: fmtTimestamp(entry.timestamp),
                 message:
                   message.length > 200 ? message.slice(0, 200) + "…" : message,
               },
@@ -1594,11 +1595,11 @@ export default function App(): JSX.Element {
               `[renderer-diag] Received IPC logs:append with ${newEntries?.length || 0} entries`,
             );
           }
-          const persistence = appendEntriesAsync(newEntries as any[], {
+          const persistence = appendEntriesAsync(newEntries, {
             live: newEntries[0]?._ingestionKind !== "import",
           })
             .then(() => {
-              announceAppend(newEntries as any[]);
+              announceAppend(newEntries);
             })
             .catch((error) => {
               if (error instanceof LiveIngestionLimitError)
@@ -1612,7 +1613,7 @@ export default function App(): JSX.Element {
           // Sprint 5: feed alert evaluator with new entries.
           try {
             if (Array.isArray(newEntries) && newEntries.length > 0) {
-              alertRunner.evaluate(newEntries as any[]);
+              alertRunner.evaluate(newEntries);
             }
           } catch (e) {
             logger.warn("[alerts] evaluation failed:", e);
@@ -1746,7 +1747,7 @@ export default function App(): JSX.Element {
     try {
       {
         const off = typedOnTcpStatus((st) => {
-          const status = st as any;
+          const status = st;
           if (status?.ok) {
             setTcpStatus(
               status.running
@@ -1850,7 +1851,9 @@ export default function App(): JSX.Element {
     return { firstTs, lastTs };
   }, [entries, showTimeDialog]);
 
-  const [traceTimelineEntries, setTraceTimelineEntries] = useState<any[]>([]);
+  const [traceTimelineEntries, setTraceTimelineEntries] = useState<LogEntry[]>(
+    [],
+  );
   useEffect(() => {
     let cancelled = false;
     if (!showTraceTimeline || !traceTimelineId) {
@@ -1886,15 +1889,27 @@ export default function App(): JSX.Element {
       });
       if (cancelled) return;
 
-      const payloads: any[] = [];
+      const payloads: LogEntry[] = [];
       for (let start = 0; start < matchingIds.length; start += 256) {
         const page = await repository.getPayloads(
           matchingIds.slice(start, start + 256),
         );
         if (cancelled) return;
-        payloads.push(...page.values());
+        payloads.push(
+          ...Array.from(page.values(), (entry) => ({
+            ...entry,
+            timestamp:
+              typeof entry.timestamp === "string" ||
+              typeof entry.timestamp === "number" ||
+              entry.timestamp instanceof Date
+                ? entry.timestamp
+                : null,
+            message: typeof entry.message === "string" ? entry.message : "",
+            source: typeof entry.source === "string" ? entry.source : "unknown",
+          })),
+        );
       }
-      payloads.sort(compareByTimestampId as any);
+      payloads.sort(compareByTimestampId);
       if (!cancelled) setTraceTimelineEntries(payloads);
     })().catch((error) => {
       if (!cancelled) {
@@ -2041,8 +2056,11 @@ export default function App(): JSX.Element {
   useEffect(() => {
     function onGlobalKeyDown(e: KeyboardEvent): void {
       // Use userAgentData if available, fallback to userAgent for older browsers
+      const browserNavigator: Navigator & {
+        userAgentData?: { platform?: string };
+      } = navigator;
       const isMac =
-        (navigator as any).userAgentData?.platform
+        browserNavigator.userAgentData?.platform
           ?.toUpperCase()
           ?.includes("MAC") ??
         /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -2253,7 +2271,7 @@ export default function App(): JSX.Element {
         await patchSettings({ httpUrl: url });
         const res = await typedHttpLoadOnce(url);
         if (res.ok) {
-          await appendEntriesAsync((res.entries || []) as any[]);
+          await appendEntriesAsync(res.entries || []);
           setHttpStatus(""); // Clear error status on success
         } else {
           // Check if this is a feature-disabled error
@@ -2820,7 +2838,7 @@ export default function App(): JSX.Element {
                     onClick={async () => {
                       const demo = buildDemoEntries();
                       try {
-                        await appendEntriesAsync(demo as any);
+                        await appendEntriesAsync(demo);
                         toaster.success(
                           t("list.demoLoaded", { count: String(demo.length) }),
                         );
