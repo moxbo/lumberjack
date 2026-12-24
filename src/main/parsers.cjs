@@ -445,7 +445,7 @@ var RESERVED_STD_FIELDS = /* @__PURE__ */ new Set([
   "_fullMessage",
   "_truncated",
   "_messageSize",
-  "_messageHash",
+  "_eventKey",
   "_payloadRef",
   "_payloadMdcTruncated",
   "_hasStack",

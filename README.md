@@ -80,9 +80,17 @@ ID, Lumberjack loads all entries sharing it; without one, choose a window of
 ±5 to ±300 seconds around the entry's displayed timestamp. The last used index
 and timestamp field apply (all indices if none); other search fields do not.
 Results are appended up to the configured Elasticsearch result size, and active
-list filters still apply. Events already loaded from Elasticsearch, HTTP, TCP or
-files are skipped if their time (to the millisecond) and complete message match
-and no known logger, thread or trace ID differs.
+list filters still apply.
+
+**Elasticsearch does not duplicate loaded entries.** An Elasticsearch document is
+loaded once, while separate documents remain separate even if their content is
+equal. Between Elasticsearch and files, HTTP or TCP, the entry loaded first
+stays and its counterpart is skipped, in whichever order they are loaded. Both
+need the same time (to the millisecond) and complete message, and no known
+logger, thread or trace ID may differ. Each entry replaces at most one
+counterpart, so repeated events keep their count. Marks of skipped entries move
+to the remaining one. Plain-text lines are kept as one message and therefore
+match only documents containing the entire line.
 
 **Statistics** shows the earliest and latest valid timestamps among the visible
 entries, not the current wall clock. Incoming visible rows can extend either

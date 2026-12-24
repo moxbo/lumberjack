@@ -26,7 +26,7 @@ const RESERVED_STD_FIELDS = new Set([
   "_fullMessage",
   "_truncated",
   "_messageSize",
-  "_messageHash",
+  "_eventKey",
   "_payloadRef",
   "_payloadMdcTruncated",
   "_hasStack",

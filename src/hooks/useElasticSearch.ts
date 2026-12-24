@@ -38,10 +38,7 @@ export interface UseElasticSearchOptions {
   entries: MetadataSnapshot;
   appendEntries: (
     entries: LogEntry[],
-    options?: {
-      ignoreExistingForElastic?: boolean;
-      deduplicateAcrossSources?: boolean;
-    },
+    options?: { ignoreExistingForElastic?: boolean },
   ) => Promise<number>;
   elasticUrl: string;
   elasticSize: number;
@@ -308,9 +305,7 @@ export function useElasticSearch({
           search: typedElasticSearch,
           appendCapped: async (batch, available) => {
             const page = batch.slice(0, available);
-            added += await appendEntries(page, {
-              deduplicateAcrossSources: true,
-            });
+            added += await appendEntries(page);
             return page.length;
           },
           onReplaceReset: () => {},

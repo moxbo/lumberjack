@@ -43,9 +43,12 @@ and dialogs in `App.tsx`.
 - `useFilterState`, `useElasticQueryDialog` and `useElasticSearch` own filter,
   history and Elasticsearch interactions.
 - `useElasticSearch.loadRelatedLogs` keeps its pagination separate from the main
-  search and appends with `deduplicateAcrossSources`. Normal imports still
-  deduplicate per source; the cross-source check (`utils/crossSourceDedup.ts`)
-  reads only payloads sharing a millisecond instead of keeping a second index.
+  search.
+- `useEntryManagement` deduplicates per source by signature. Across sources,
+  `CrossSourceIndex` pairs Elasticsearch hits one-to-one with equal events from
+  files, HTTP or TCP. Rows carry a numeric `eventKey`; the index is built only
+  once both kinds are loaded and holds unpaired rows. Files are never compared
+  with each other, because equal lines can come from different servers.
 - `useLogImport` owns dialog, path-drop and raw-drop imports. It captures the
   data generation before opening the picker or requesting a parse. Clear or
   unmount cancels active streams and invalidates late replies. The stream

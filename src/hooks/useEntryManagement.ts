@@ -46,7 +46,8 @@ import {
   LiveIngestionLimitError,
 } from "../utils/liveIngestionLimit";
 import type { LogEntry } from "../types/ipc";
-import { withoutKnownEvents } from "../utils/crossSourceDedup";
+import { CrossSourceIndex } from "../utils/crossSourceDedup";
+import { eventKey } from "../utils/signature";
 
 interface UseEntryManagementOptions {
   marksMap: Record<string, string>;
@@ -57,8 +58,6 @@ interface UseEntryManagementOptions {
 }
 
 interface AppendEntriesOptions {
-  /** Skip events already present from any source, not just the same one. */
-  deduplicateAcrossSources?: boolean;
   ignoreExistingForElastic?: boolean;
   onProgress?: (processed: number, total: number) => void;
   live?: boolean;
@@ -76,6 +75,7 @@ export interface PagedEntryMetadata {
   _mark?: string;
   legacyMarkKey?: string;
   thread?: string | null;
+  eventKey?: number | null;
   message?: string;
   mdc?: Record<string, unknown> | null;
 }
@@ -128,6 +128,9 @@ export function useEntryManagement({
   const publishedMetadataCountRef = useRef(0);
   const metadataPublisherRef = useRef<VisibilityScheduler | null>(null);
   const idsBySignatureRef = useRef<Map<string, number | number[]>>(new Map());
+  const crossSourceRef = useRef(new CrossSourceIndex());
+  // Skipped entries are not stored, so repeated loads must recognize them here.
+  const skippedKeysRef = useRef(new Set<string>());
   const repositoryRef = useRef(pagedLogRepository);
   const pausedErrorRef = useRef<Error | null>(null);
   const mountedRef = useRef(true);
@@ -274,7 +277,7 @@ export function useEntryManagement({
         const deduplicate = shouldDeduplicateSource(input);
         const key = `${source}\0${signature}`;
         if (deduplicate) {
-          if (batchKeys.has(key)) continue;
+          if (batchKeys.has(key) || skippedKeysRef.current.has(key)) continue;
           batchKeys.add(key);
         }
 
@@ -312,15 +315,36 @@ export function useEntryManagement({
           entry.signature = signature;
           return entry;
         });
-      if (options?.deduplicateAcrossSources) {
-        accepted = await withoutKnownEvents(
-          accepted,
-          metadataStoreRef.current.publish(),
-          (ids) => repository.getPayloads(ids),
-        );
-        assertActive();
+      const { marks, hasV2, hasText } = markLookupRef.current;
+      const restoredMarks: Record<string, string> = {};
+      const restoreMarks = () => {
+        if (Object.keys(restoredMarks).length)
+          restoreMarksRef.current(restoredMarks);
+      };
+      const eventKeys: Array<number | null> = [];
+      const snapshot = metadataStoreRef.current.publish();
+      accepted = accepted.filter((entry) => {
+        const key = eventKey(entry);
+        delete entry._eventKey;
+        const shown = crossSourceRef.current.take(entry, key, snapshot);
+        if (!shown) {
+          eventKeys.push(key);
+          return true;
+        }
+        if (shouldDeduplicateSource(entry))
+          skippedKeysRef.current.add(
+            `${String(entry.source ?? "")}\0${entry.signature}`,
+          );
+        const color =
+          entry._mark || entry.mark || entry.color || marks[entry.signature];
+        if (typeof color === "string" && color && !marks[shown.signature])
+          restoredMarks[shown.signature] = color;
+        return false;
+      });
+      if (accepted.length === 0) {
+        restoreMarks();
+        return 0;
       }
-      if (accepted.length === 0) return 0;
       const limit = liveEntryLimitRef.current;
       const remaining = Math.max(0, limit - liveEntryCountRef.current);
       const limitExceeded =
@@ -335,8 +359,6 @@ export function useEntryManagement({
       }
 
       const legacyMarkedSignatures: Array<string | undefined> = [];
-      const restoredMarks: Record<string, string> = {};
-      const { marks, hasV2, hasText } = markLookupRef.current;
       for (let index = 0; index < accepted.length; index++) {
         const entry = accepted[index]!;
         entry.raw = null;
@@ -374,8 +396,7 @@ export function useEntryManagement({
         deferPartialSearchPage: options?.deferPartialSearchPage,
       });
       assertActive();
-      if (Object.keys(restoredMarks).length)
-        restoreMarksRef.current(restoredMarks);
+      restoreMarks();
 
       if (projectionBridgeRef.current) {
         const projections: ProjectionRecord[] = accepted.map((entry, index) =>
@@ -403,6 +424,7 @@ export function useEntryManagement({
           level: entry.level ?? null,
           logger: entry.logger ?? null,
           thread: entry.thread ?? null,
+          eventKey: eventKeys[index],
           // LoggingStore has already canonicalized MDC keys. An incomplete
           // preview may still require an explicit inspection on user request.
           traceId: knownTrace
@@ -434,6 +456,7 @@ export function useEntryManagement({
       metadata.sort(compareByTimestampId);
 
       metadataStoreRef.current.appendSorted(metadata);
+      crossSourceRef.current.add(metadata);
       if (options?.live) liveEntryCountRef.current += metadata.length;
       if (
         options?.live &&
@@ -656,6 +679,8 @@ export function useEntryManagement({
         projectionBridgeRef.current?.reset();
         metadataByIdRef.current = [];
         metadataStoreRef.current.clear();
+        crossSourceRef.current.clear();
+        skippedKeysRef.current.clear();
         publishedMetadataCountRef.current = 0;
         liveEntryCountRef.current = 0;
         setLiveEntryCount(0);

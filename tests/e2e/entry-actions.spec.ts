@@ -183,7 +183,7 @@ test("entry actions work from the list and the window edge", async ({
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.y);
 });
 
-test("loads related Elasticsearch logs by trace or time without duplicating file rows", async ({
+test("Elasticsearch logs and files do not duplicate each other in either order", async ({
   electronApp,
   window: page,
   testUserData,
@@ -218,7 +218,11 @@ test("loads related Elasticsearch logs by trace or time without duplicating file
       return {
         ok: true,
         hasMore: false,
-        entries: [known, `related to ${known}`].map((message, index) => ({
+        entries: [
+          known,
+          `related to ${known}`,
+          ...(query.duration ? ["repeated", "repeated"] : []),
+        ].map((message, index) => ({
           source: `elastic://logs/${known}-${index}`,
           timestamp,
           logger: "app",
@@ -245,6 +249,39 @@ test("loads related Elasticsearch logs by trace or time without duplicating file
     await rows.filter({ hasText: "untraced row" }).click({ button: "right" });
     await windowAction.click();
     await expect(rows).toHaveCount(4);
+
+    // A regular search adds only its two separate, equal documents.
+    await page.locator(".filter-toggle-btn").click();
+    await page
+      .locator(".filter-section")
+      .getByRole("button", { name: /Elastic/i })
+      .click();
+    await page
+      .locator(".modal")
+      .filter({ has: page.locator(".es-dialog-section") })
+      .locator(".modal-actions button")
+      .last()
+      .click();
+    await expect(page.locator("#countTotal")).toHaveText("6");
+    await expect(rows.filter({ hasText: "repeated" })).toHaveCount(2);
+
+    // The other way round, a file adds only the row Elasticsearch did not deliver.
+    const later = join(testUserData, "later.ndjson");
+    await writeFile(
+      later,
+      ["repeated", "only in file"]
+        .map((message) =>
+          JSON.stringify({
+            "@timestamp": "2026-01-01T11:00:00,000Z",
+            logger: "app",
+            message,
+          }),
+        )
+        .join("\n"),
+    );
+    await openLogFiles(electronApp, [later]);
+    await expect(rows.filter({ hasText: "only in file" })).toHaveCount(1);
+    await expect(page.locator("#countTotal")).toHaveText("7");
 
     const [trace, time] = await requests.jsonValue();
     expect(trace?.traceId).toBe("trace42");

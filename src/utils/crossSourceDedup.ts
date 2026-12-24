@@ -1,21 +1,6 @@
 import type { PagedEntryMetadata } from "../hooks/useEntryManagement";
-import { logTimestampMs } from "./logTimestamp";
-import type { ReadonlySequence } from "./readonlySequence";
-import { messageIdentity } from "./signature";
-
-const PAYLOAD_PAGE_SIZE = 256;
-
-interface EventEntry {
-  timestamp?: unknown;
-  logger?: unknown;
-  thread?: unknown;
-  traceId?: unknown;
-  mdc?: Record<string, unknown> | null;
-  message?: unknown;
-  _fullMessage?: unknown;
-  _messageHash?: unknown;
-  _payloadMdcTruncated?: unknown;
-}
+import { isElasticSource } from "./entryUtils";
+import type { MetadataSnapshot } from "./metadataSnapshot";
 
 interface EventContext {
   logger?: unknown;
@@ -23,13 +8,10 @@ interface EventContext {
   traceId?: unknown;
 }
 
-function timeKey(timestamp: unknown): string {
-  const ms = logTimestampMs(timestamp);
-  return ms === null ? `raw:${String(timestamp ?? "")}` : String(ms);
-}
-
-function eventKey(entry: EventEntry): string {
-  return `${timeKey(entry.timestamp)}\0${messageIdentity(entry)}`;
+interface EventEntry extends EventContext {
+  source?: unknown;
+  mdc?: Record<string, unknown> | null;
+  _payloadMdcTruncated?: unknown;
 }
 
 function contextOf(entry: EventEntry): EventContext {
@@ -43,72 +25,78 @@ function contextOf(entry: EventEntry): EventContext {
   };
 }
 
-/** Formats omit different fields, so only two known, different values conflict. */
-function isCompatible(a: EventContext, b: EventContext): boolean {
-  return (["logger", "thread", "traceId"] as const).every((field) => {
+/** Count equal fields. Formats omit fields, so only two known values conflict (-1). */
+function similarity(a: EventContext, b: EventContext): number {
+  let equal = 0;
+  for (const field of ["logger", "thread", "traceId"] as const) {
     const left = String(a[field] ?? "").trim();
     const right = String(b[field] ?? "").trim();
-    return !left || !right || left === right;
-  });
+    if (!left || !right) continue;
+    if (left !== right) return -1;
+    equal++;
+  }
+  return equal;
 }
 
-/** Snapshots sort by time; entries without a valid time come last. */
-function firstRowAt(
-  rows: ReadonlySequence<PagedEntryMetadata>,
-  ms: number,
-): number {
-  let low = 0;
-  let high = rows.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if ((logTimestampMs(rows.at(middle)?.timestamp) ?? Infinity) < ms)
-      low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
+/**
+ * Pairs Elasticsearch hits one-to-one with equal events from other sources, in
+ * whichever order they arrive. A row stands for at most one skipped entry, so
+ * repeated events keep their count.
+ */
+export class CrossSourceIndex {
+  /** Unpaired rows by event key; built once both kinds of sources meet. */
+  private rows: Map<number, PagedEntryMetadata | PagedEntryMetadata[]> | null =
+    null;
 
-/** Drop entries whose event is already present, whichever source it came from. */
-export async function withoutKnownEvents<T extends EventEntry>(
-  incoming: readonly T[],
-  rows: ReadonlySequence<PagedEntryMetadata>,
-  getPayloads: (ids: readonly number[]) => Promise<ReadonlyMap<number, object>>,
-): Promise<T[]> {
-  const known = new Map<string, EventContext[]>();
-  const remember = (key: string, context: EventContext) => {
-    const contexts = known.get(key);
-    if (contexts) contexts.push(context);
-    else known.set(key, [context]);
-  };
-
-  const candidates: PagedEntryMetadata[] = [];
-  const times = new Map(
-    incoming.map((entry) => [timeKey(entry.timestamp), entry.timestamp]),
-  );
-  for (const [key, timestamp] of times) {
-    const ms = logTimestampMs(timestamp) ?? Infinity;
-    for (let index = firstRowAt(rows, ms); index < rows.length; index++) {
-      const row = rows.at(index)!;
-      if ((logTimestampMs(row.timestamp) ?? Infinity) !== ms) break;
-      if (timeKey(row.timestamp) === key) candidates.push(row);
-    }
-  }
-  for (let start = 0; start < candidates.length; start += PAYLOAD_PAGE_SIZE) {
-    const page = candidates.slice(start, start + PAYLOAD_PAGE_SIZE);
-    const payloads = await getPayloads(page.map((row) => row._id));
-    for (const row of page) {
-      const payload = payloads.get(row._id);
-      if (payload)
-        remember(`${timeKey(row.timestamp)}\0${messageIdentity(payload)}`, row);
+  add(rows: Iterable<PagedEntryMetadata>): void {
+    if (!this.rows) return;
+    for (const row of rows) {
+      if (row.eventKey == null) continue;
+      const known = this.rows.get(row.eventKey);
+      if (!known) this.rows.set(row.eventKey, row);
+      else if (Array.isArray(known)) known.push(row);
+      else this.rows.set(row.eventKey, [known, row]);
     }
   }
 
-  return incoming.filter((entry) => {
-    const key = eventKey(entry);
+  /** Claim the row that already shows this event, if there is one. */
+  take(
+    entry: EventEntry,
+    eventKey: number | null,
+    snapshot: MetadataSnapshot,
+  ): PagedEntryMetadata | undefined {
+    const elastic = isElasticSource(entry);
+    const counterparts = elastic
+      ? snapshot.length - snapshot.elasticCount
+      : snapshot.elasticCount;
+    if (eventKey === null || counterparts === 0) return undefined;
+    if (!this.rows) {
+      this.rows = new Map();
+      this.add(snapshot);
+    }
+
+    const known = this.rows.get(eventKey);
+    if (!known) return undefined;
     const context = contextOf(entry);
-    if (known.get(key)?.some((other) => isCompatible(other, context)))
-      return false;
-    remember(key, context);
-    return true;
-  });
+    const candidates = Array.isArray(known) ? known : [known];
+    let best = -1;
+    let bestIndex = -1;
+    for (let index = 0; index < candidates.length; index++) {
+      const row = candidates[index]!;
+      if (isElasticSource(row) === elastic) continue;
+      const score = similarity(row, context);
+      if (score > best) {
+        best = score;
+        bestIndex = index;
+      }
+    }
+    if (bestIndex < 0) return undefined;
+    const [row] = Array.isArray(known) ? known.splice(bestIndex, 1) : [known];
+    if (!Array.isArray(known) || known.length === 0) this.rows.delete(eventKey);
+    return row;
+  }
+
+  clear(): void {
+    this.rows = null;
+  }
 }

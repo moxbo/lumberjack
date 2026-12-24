@@ -1,3 +1,5 @@
+import { logTimestampMs } from "./logTimestamp";
+
 const LEGACY_PREFIX_LENGTH = 10 * 1024;
 
 interface SignatureEntry {
@@ -10,17 +12,27 @@ interface SignatureEntry {
   source?: unknown;
 }
 
-/** Source-independent identity of the complete message, also for retained previews. */
-export function messageIdentity(entry: {
+/**
+ * Source-independent key of an event: its time and complete message. Without a
+ * time, an equal message is no evidence for the same event.
+ */
+export function eventKey(entry: {
+  timestamp?: unknown;
   message?: unknown;
   _fullMessage?: unknown;
-  _messageHash?: unknown;
-}): string {
-  if (typeof entry._messageHash === "string") return entry._messageHash;
+  _eventKey?: unknown;
+}): number | null {
+  if (typeof entry._eventKey === "number") return entry._eventKey;
+  const time = String(
+    logTimestampMs(entry.timestamp) ?? entry.timestamp ?? "",
+  ).trim();
+  if (!time) return null;
   const message = String(entry._fullMessage ?? entry.message ?? "")
     .replace(/\r\n?/g, "\n")
     .trim();
-  return hashEntryFields({}, message);
+  const [high, low] = hashFields([time, message]);
+  // 53 bits fit a plain number, which keeps millions of rows cheap.
+  return (high >>> 0) * 2 ** 21 + (low >>> 11);
 }
 
 function legacySignatureMessage(entry: SignatureEntry): string {
@@ -58,11 +70,6 @@ export function legacyCompactEntrySignature(entry: SignatureEntry): string {
 }
 
 function hashEntryFields(entry: SignatureEntry, message: string): string {
-  let h1 = 0x6a09e667;
-  let h2 = 0xbb67ae85;
-  let h3 = 0x3c6ef372;
-  let h4 = 0xa54ff53a;
-
   const fields = [
     String(entry.timestamp ?? ""),
     String(entry.logger ?? ""),
@@ -70,6 +77,19 @@ function hashEntryFields(entry: SignatureEntry, message: string): string {
   ];
   if (typeof entry.source === "string" && entry.source.startsWith("elastic://"))
     fields.push(entry.source);
+  return hashFields(fields)
+    .map((value) => (value >>> 0).toString(16).padStart(8, "0"))
+    .join("");
+}
+
+function hashFields(
+  fields: readonly string[],
+): [number, number, number, number] {
+  let h1 = 0x6a09e667;
+  let h2 = 0xbb67ae85;
+  let h3 = 0x3c6ef372;
+  let h4 = 0xa54ff53a;
+
   for (const value of fields) {
     const length = value.length;
     for (let shift = 0; shift < 32; shift += 8) {
@@ -93,7 +113,5 @@ function hashEntryFields(entry: SignatureEntry, message: string): string {
   h3 = Math.imul(h3 ^ (h3 >>> 16), 0x27d4eb2f) ^ h4;
   h4 = Math.imul(h4 ^ (h4 >>> 13), 0x165667b1) ^ h1;
 
-  const hex = (value: number): string =>
-    (value >>> 0).toString(16).padStart(8, "0");
-  return `${hex(h1)}${hex(h2)}${hex(h3)}${hex(h4)}`;
+  return [h1, h2, h3, h4];
 }

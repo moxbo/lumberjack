@@ -8,6 +8,7 @@ import { pagedLogRepository } from "../../store/paged/session";
 import { IPC_BATCH_SIZE } from "../../constants";
 import type { IngestionLimits } from "../ingestionBudget";
 import type { LogEntry } from "../../types/ipc";
+import { compactEntrySignature } from "../../utils/signature";
 import {
   DEFAULT_LIVE_ENTRY_LIMIT,
   LiveIngestionLimitError,
@@ -122,64 +123,108 @@ describe("cross-source deduplication", () => {
     message: "paid",
     mdc: { TraceID: "t1" },
   };
-  const elastic = (id: string, changes: Partial<LogEntry> = {}): LogEntry => ({
+  const from = (source: string, changes: Partial<LogEntry> = {}): LogEntry => ({
     ...event,
-    source: `elastic://logs/${id}`,
+    source,
     ...changes,
   });
-  const related = { deduplicateAcrossSources: true };
+  const elastic = (id: string, changes?: Partial<LogEntry>) =>
+    from(`elastic://logs/${id}`, changes);
+  const sameEvent = {
+    timestamp: String(Date.parse(event.timestamp)),
+    message: "paid\r\n",
+    logger: null,
+  };
 
-  it.each(["app.log", "https://host/logs", "tcp:1", "elastic://other/9"])(
-    "skips related entries already loaded from %s",
+  it.each(["app.log", "https://host/logs", "tcp:1"])(
+    "pairs Elasticsearch hits with entries from %s in either order",
     async (source) => {
       const hook = render();
-      await hook.appendEntriesAsync([
-        input(1),
-        {
-          ...event,
-          source,
-          timestamp: String(Date.parse(event.timestamp)),
-          message: "paid\r\n",
-          logger: null,
-        },
-        input(Date.parse(event.timestamp) + 1),
-      ]);
-      await expect(
-        hook.appendEntriesAsync([elastic("1")], related),
-      ).resolves.toBe(0);
+      const other = from(source, sameEvent);
+      await hook.appendEntriesAsync([input(1), other]);
+      await expect(hook.appendEntriesAsync([elastic("1")])).resolves.toBe(0);
+
+      await hook.clearEntries();
+      await hook.appendEntriesAsync([input(1), elastic("1")]);
+      await expect(hook.appendEntriesAsync([other])).resolves.toBe(0);
     },
   );
 
-  it("keeps distinct events and drops repeats within and across batches", async () => {
+  it("lets a row stand for one entry only and recognizes that entry again", async () => {
     const hook = render();
-    await hook.appendEntriesAsync([{ ...event, source: "app.log" }]);
-    const batch = [
-      elastic("1", { message: "refunded" }),
-      elastic("2", { message: "refunded" }),
-      elastic("3", { mdc: { TraceID: "t2" } }),
-      elastic("4", { timestamp: "2026-01-01T10:00:00.124Z" }),
-      elastic("5", { logger: "other" }),
-    ];
-    await expect(hook.appendEntriesAsync(batch, related)).resolves.toBe(4);
-    await expect(hook.appendEntriesAsync(batch, related)).resolves.toBe(0);
+    await hook.appendEntriesAsync([from("a.log")]);
+    const hits = [elastic("1"), elastic("2")];
+    await expect(hook.appendEntriesAsync(hits)).resolves.toBe(1);
+    await expect(hook.appendEntriesAsync(hits)).resolves.toBe(0);
+    // The remaining hit covers one more server, but not a third one.
+    const servers = [from("b.log"), from("c.log")];
+    await expect(hook.appendEntriesAsync(servers)).resolves.toBe(1);
+    await expect(hook.appendEntriesAsync(servers)).resolves.toBe(0);
+
+    await hook.clearEntries();
+    await expect(hook.appendEntriesAsync([hits[0]!])).resolves.toBe(1);
+  });
+
+  it("keeps different events and equal lines of different files", async () => {
+    const hook = render();
+    await hook.appendEntriesAsync([from("a.log"), from("b.log")]);
+    await expect(
+      hook.appendEntriesAsync([
+        elastic("1", { message: "refunded" }),
+        elastic("2", { mdc: { TraceID: "t2" } }),
+        elastic("3", { timestamp: "2026-01-01T10:00:00.124Z" }),
+        elastic("4", { logger: "other" }),
+      ]),
+    ).resolves.toBe(4);
+    await expect(hook.appendEntriesAsync([from("c.log")])).resolves.toBe(1);
+  });
+
+  it("prefers the counterpart sharing more known fields", async () => {
+    const hook = render();
+    await hook.appendEntriesAsync([
+      from("a.log", { logger: null }),
+      from("b.log"),
+    ]);
+    await expect(
+      hook.appendEntriesAsync([
+        elastic("1"),
+        elastic("2", { logger: "other" }),
+      ]),
+    ).resolves.toBe(0);
+  });
+
+  it("never pairs entries without a time", async () => {
+    const hook = render();
+    await hook.appendEntriesAsync([from("a.log", { timestamp: null })]);
+    await expect(
+      hook.appendEntriesAsync([elastic("1", { timestamp: null })]),
+    ).resolves.toBe(1);
   });
 
   it("compares complete messages, not retained previews", async () => {
     const hook = render();
-    const retained = (hash: string) => ({
+    const retained = (key: number) => ({
       message: "preview",
-      _payloadRef: `ref-${hash}`,
-      _messageHash: hash,
+      _payloadRef: `ref-${key}`,
+      _eventKey: key,
     });
-    await hook.appendEntriesAsync([
-      { ...event, source: "app.log", ...retained("a") },
-    ]);
+    await hook.appendEntriesAsync([from("app.log", retained(1))]);
     await expect(
-      hook.appendEntriesAsync(
-        [elastic("1", retained("a")), elastic("2", retained("b"))],
-        related,
-      ),
+      hook.appendEntriesAsync([
+        elastic("1", retained(1)),
+        elastic("2", retained(2)),
+      ]),
     ).resolves.toBe(1);
+  });
+
+  it("moves the mark of a skipped entry to the row that stays", async () => {
+    const onRestoreMarks = vi.fn();
+    const hook = render(undefined, undefined, {}, onRestoreMarks);
+    await hook.appendEntriesAsync([elastic("1")]);
+    await hook.appendEntriesAsync([from("export.json", { _mark: "#f00" })]);
+    expect(onRestoreMarks).toHaveBeenCalledWith({
+      [compactEntrySignature(elastic("1"))]: "#f00",
+    });
   });
 });
 

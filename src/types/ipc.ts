@@ -63,8 +63,8 @@ export interface LogEntry {
   signature?: string;
   _payloadMdcTruncated?: boolean;
   _messageSize?: number;
-  /** Retained previews carry the identity of the complete message. */
-  _messageHash?: string;
+  /** Retained previews carry the event key of the complete message. */
+  _eventKey?: number;
   /** Flag indicating this entry was truncated for display */
   _truncated?: boolean;
   traceId?: string | null;

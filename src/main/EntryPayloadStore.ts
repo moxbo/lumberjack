@@ -10,7 +10,7 @@ import { createGzip, gunzip } from "node:zlib";
 import type { LogEntry } from "../types/ipc";
 import { MESSAGE_PREVIEW_LENGTH } from "../utils/entryLimits";
 import { estimatePayloadBytes } from "../utils/estimatePayloadBytes";
-import { compactEntrySignature, messageIdentity } from "../utils/signature";
+import { compactEntrySignature, eventKey } from "../utils/signature";
 import { textChunks } from "../utils/textChunks";
 import type { ExportOwner } from "./ExportFileService";
 import { truncateEntryForRenderer } from "./util/logEntryUtils";
@@ -176,10 +176,11 @@ export class EntryPayloadStore {
       _mark: entry._mark,
       _payloadRef: reference,
       _messageSize: Buffer.byteLength(fullMessage, "utf8"),
-      _messageHash: messageIdentity({ message: fullMessage }),
       _truncated: entry._truncated === true || message !== fullMessage,
       _hasStack: Boolean(entry.stackTrace || entry.stack_trace),
     };
+    const key = eventKey(snapshot);
+    if (key !== null) preview._eventKey = key;
     if (context.truncated) preview._payloadMdcTruncated = true;
     if (entry.stackTrace && entry.stackTrace.length <= 2000)
       preview.stackTrace = entry.stackTrace;

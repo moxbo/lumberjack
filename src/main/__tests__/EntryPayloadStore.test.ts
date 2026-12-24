@@ -10,7 +10,7 @@ import { MAX_ENTRY_PAYLOAD_BYTES } from "../../utils/entryLimits";
 import { estimatePayloadBytes } from "../../utils/estimatePayloadBytes";
 import { InMemoryLogRepository } from "../../store/paged/InMemoryLogRepository";
 import { loadFullEntry } from "../../utils/entryPayload";
-import { compactEntrySignature } from "../../utils/signature";
+import { compactEntrySignature, eventKey } from "../../utils/signature";
 
 vi.mock("electron-log/main", () => ({
   default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -109,6 +109,9 @@ describe("EntryPayloadStore", () => {
       _hasStack: true,
     });
     expect(preview._payloadRef).toEqual(expect.any(String));
+    expect(preview._eventKey).toBe(
+      eventKey({ timestamp: raw["@timestamp"], message }),
+    );
     expect(preview._fullMessage).toBeUndefined();
     expect(preview.raw).toBeUndefined();
     expect(preview.stackTrace).toBeUndefined();
