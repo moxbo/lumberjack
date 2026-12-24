@@ -1,103 +1,29 @@
-# Third-Party Licenses
+# Third-party licenses
 
-This is a historical snapshot of production dependencies. TanStack Virtual and its React peers are no longer dependencies of the app. Run `npm run licenses` for the inventory of the installed version.
+These packages ship with Lumberjack 1.3.0-beta.2, according to `license-checker --production`. All of them use permissive licenses. Electron itself is MIT-licensed; the licenses of its Chromium components are listed in `node_modules/electron/dist/LICENSES.chromium.html`.
 
-**Generated**: 2025-12-17  
-**License Checker**: `npx license-checker --production`
+| Package | Version | License |
+| --- | --- | --- |
+| [adm-zip](https://github.com/cthackers/adm-zip) | 0.6.1 | MIT |
+| [argparse](https://github.com/nodeca/argparse) | 2.0.1 | Python-2.0 |
+| [builder-util-runtime](https://github.com/electron-userland/electron-builder) | 9.7.0 | MIT |
+| [debug](https://github.com/debug-js/debug) | 4.4.3 | MIT |
+| [electron-log](https://github.com/megahertz/electron-log) | 5.4.4 | MIT |
+| [electron-updater](https://github.com/electron-userland/electron-builder) | 6.8.11 | MIT |
+| [fs-extra](https://github.com/jprichardson/node-fs-extra) | 10.1.0 | MIT |
+| [graceful-fs](https://github.com/isaacs/node-graceful-fs) | 4.2.12 | BlueOak-1.0.0 |
+| [js-yaml](https://github.com/nodeca/js-yaml) | 4.3.3 | MIT |
+| [jsonfile](https://github.com/jprichardson/node-jsonfile) | 6.2.1 | MIT |
+| [lazy-val](https://github.com/develar/lazy-val) | 1.0.5 | MIT |
+| [lodash.escaperegexp](https://github.com/lodash/lodash) | 4.1.2 | MIT |
+| [lodash.isequal](https://github.com/lodash/lodash) | 4.5.0 | MIT |
+| [ms](https://github.com/vercel/ms) | 2.1.3 | MIT |
+| [preact](https://github.com/preactjs/preact) | 11.3.0 | MIT |
+| [sax](https://github.com/isaacs/sax-js) | 1.8.1 | BlueOak-1.0.0 |
+| [semver](https://github.com/npm/node-semver) | 7.7.4 | ISC |
+| [tiny-typed-emitter](https://github.com/binier/tiny-typed-emitter) | 2.1.0 | MIT |
+| [universalify](https://github.com/RyanZim/universalify) | 2.0.1 | MIT |
 
----
+The full license texts are in each package's folder under `node_modules`.
 
-## Summary
-
-| License | Count |
-|---------|-------|
-| MIT | 12 |
-| ISC | 2 |
-| BlueOak-1.0.0 | 1 |
-| Python-2.0 | 1 |
-
-All dependencies use permissive open-source licenses compatible with commercial use.
-
----
-
-## Dependencies
-
-### @tanstack/react-virtual@3.13.12
-- **License**: MIT
-- **Repository**: https://github.com/TanStack/virtual
-- **Publisher**: Tanner Linsley
-
-### @tanstack/virtual-core@3.13.12
-- **License**: MIT
-- **Repository**: https://github.com/TanStack/virtual
-- **Publisher**: Tanner Linsley
-
-### adm-zip@0.5.16
-- **License**: MIT
-- **Repository**: https://github.com/cthackers/adm-zip
-- **Publisher**: Nasca Iacob
-
-### electron-log@5.4.3
-- **License**: MIT
-- **Repository**: https://github.com/megahertz/electron-log
-- **Publisher**: Alexey Prokhorov
-
-### electron-updater@6.x
-- **License**: MIT
-- **Repository**: https://github.com/electron-userland/electron-builder
-- **Publisher**: electron-userland
-- **Note**: Includes transitive dependencies (builder-util-runtime, lazy-val, lodash, etc.)
-
-### preact@10.27.2
-- **License**: MIT
-- **Repository**: https://github.com/preactjs/preact
-
-### react@19.2.0
-- **License**: MIT
-- **Repository**: https://github.com/facebook/react
-
-### react-dom@19.2.0
-- **License**: MIT
-- **Repository**: https://github.com/facebook/react
-
-### scheduler@0.27.0
-- **License**: MIT
-- **Repository**: https://github.com/facebook/react
-
----
-
-## MIT License (Full Text)
-
-The MIT License is used by all third-party dependencies:
-
-```
-MIT License
-
-Copyright (c) [year] [copyright holders]
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
----
-
-## Generating the current CSV inventory
-
-```bash
-npm run licenses
-```
+After changing production dependencies, run `npm run licenses`. It writes the current list to `docs/THIRD_PARTY_LICENSES.csv`; use it to update this table.

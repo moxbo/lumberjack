@@ -151,7 +151,7 @@ after building the application. It compares base reuse with forced refiltering
 and reports timing and transferred base IDs, not a real 1–5 GB workload guarantee.
 
 For an actual NDJSON import and UI message-filter benchmark, build with
-`npm run prebuild && npm run build:renderer`, then run
+`npm run build:prod`, then run
 `FILTER_BENCH_FILE=/absolute/path/to/logs.ndjson npx playwright test tests/e2e/message-filter-performance.spec.ts --trace=off`.
 It reports import, worker and UI timings, the origin's estimated storage usage,
 and counts of gzip/plain/omitted search-page writes. It checks one write per

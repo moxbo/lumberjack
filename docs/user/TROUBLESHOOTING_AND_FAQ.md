@@ -1,623 +1,122 @@
-# 🆘 TROUBLESHOOTING & FAQ
-## Häufige Probleme bei Optimierung und ihre Lösungen
+# Probleme lösen
 
----
+- [Sicherheitswarnung beim ersten Start](#sicherheitswarnung-beim-ersten-start)
+- [Aufnahme angehalten: „Log storage failed“](#aufnahme-angehalten-log-storage-failed)
+- [Live-Quellen](#live-quellen)
+- [Langsam oder zu viel Speicher](#langsam-oder-zu-viel-speicher)
+- [Abstürze und Startprobleme](#abstürze-und-startprobleme)
+- [App-Log und Absturzberichte](#app-log-und-absturzberichte)
+- [Einen Fehler melden](#einen-fehler-melden)
 
-## ⚠️ SICHERHEITSWARNUNGEN BEIM ERSTEN START
+## Sicherheitswarnung beim ersten Start
 
-### macOS: "App ist beschädigt oder unvollständig"
+Die macOS-Version ist nicht von Apple notarisiert, und Windows-Versionen sind möglicherweise nicht signiert. Das System kann den Herausgeber dann nicht prüfen. Umgehe die Warnung nur bei Dateien von der offiziellen [Release-Seite](https://github.com/moxbo/lumberjack/releases).
 
-**Symptom:**
-> "Du kannst das Programm „Lumberjack" nicht öffnen, da es möglicherweise beschädigt oder unvollständig ist."
+**macOS: „kann nicht geöffnet werden“**
 
-**Ursache:** macOS setzt bei Downloads aus dem Internet ein "Quarantine"-Attribut. Bei Apps ohne Apple-Notarisierung wird dieses nicht automatisch entfernt.
+1. Versuche einmal, die App zu öffnen, und schließe die Meldung.
+2. Öffne **Systemeinstellungen → Datenschutz & Sicherheit**.
+3. Klicke unten auf **Dennoch öffnen**.
 
-**Lösung (Terminal):**
-```bash
-# Für installierte App:
-xattr -cr /Applications/Lumberjack.app
+**macOS: „ist beschädigt“**
 
-# Für DMG im Downloads-Ordner:
-xattr -cr ~/Downloads/Lumberjack*.dmg
+macOS hat die heruntergeladene Datei unter Quarantäne gestellt. Dieser Befehl hebt das auf:
 
-# Für ZIP im Downloads-Ordner:
-xattr -cr ~/Downloads/Lumberjack*.zip
-```
-
-Nach dem Entfernen des Quarantine-Attributs kann die App normal geöffnet werden.
-
----
-
-### macOS: "App kann nicht geöffnet werden"
-
-**Symptom:**
-> "Lumberjack" kann nicht geöffnet werden, da es von einem nicht verifizierten Entwickler stammt.
-
-**Lösung:**
-
-**Methode 1 - Rechtsklick (Empfohlen):**
-1. Im Finder zur App navigieren (`/Applications/Lumberjack.app`)
-2. **Rechtsklick** (oder Ctrl+Klick) auf die App
-3. "Ööffnen" auswählen
-4. Im Dialog erneut "Ööffnen" klicken
-5. ✅ Die App startet und wird für zukünftige Starts freigeschaltet
-
-**Methode 2 - Systemeinstellungen:**
-1. Systemeinstellungen → Datenschutz & Sicherheit
-2. Nach unten scrollen zu "Sicherheit"
-3. "Lumberjack trotzdem öffnen" klicken
-4. Mit Touch ID oder Passwort bestätigen
-
-**Methode 3 - Terminal:**
 ```bash
 xattr -cr /Applications/Lumberjack.app
 ```
 
----
+**Windows: „Der Computer wurde durch Windows geschützt“**
 
-### Windows: "Windows hat Ihren PC geschützt" (SmartScreen)
+Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
 
-**Symptom:**
-> Windows Defender SmartScreen hat den Start einer unbekannten App verhindert.
+## Aufnahme angehalten: „Log storage failed“
 
-**Lösung:**
-1. Im SmartScreen-Dialog auf **"Weitere Informationen"** klicken
-2. Dann auf **"Trotzdem ausführen"** klicken
-3. ✅ Die App startet
+Lumberjack konnte Einträge nicht speichern, meist weil der Platz auf der Festplatte fehlt. Die Aufnahme pausiert. Bereits gespeicherte Einträge kannst du in der Regel weiter ansehen und exportieren.
 
-**Hinweis:** Diese Warnung erscheint nur beim ersten Start. Windows merkt sich die Entscheidung.
+1. Exportiere, was du noch brauchst.
+2. Schaffe Speicherplatz.
+3. Wähle **Logs leeren**. Damit löschst du den bisherigen Bestand.
+4. Starte die Quelle neu oder wiederhole den Import.
 
----
+Nach einem Importfehler ist möglicherweise nur ein Teil der Datei gespeichert.
 
-### Warum diese Warnungen?
+## Live-Quellen
 
-Lumberjack ist **Open Source** und wird ohne kostenpflichtige Code-Signing-Zertifikate verteilt. Das bedeutet:
+**Der TCP-Server startet nicht (`EADDRINUSE`).** Ein anderes Programm belegt den Port. Beende es oder ändere den Port unter **Einstellungen → Verbindungen → TCP**. So findest du das Programm:
 
-- ✅ Die App ist sicher und enthält keine Malware
-- ✅ Der Quellcode ist auf GitHub einsehbar
-- ⚠️ macOS/Windows können den Entwickler nicht verifizieren
-
-**Für Entwickler:** Siehe [Code Signing Guide](../developer/CODE_SIGNING_GUIDE.md) für Informationen zur Signierung.
-
----
-
-## 🔴 KRITISCHE FEHLER
-
-### Problem: "Cannot read property 'length' of undefined"
-
-**Symptom:**
-```
-TypeError: Cannot read property 'length' of undefined
-at sendBatchesAsyncTo (main.ts:...)
-```
-
-**Ursache:** `batches` ist null oder undefined
-
-**Lösung:**
-```typescript
-// VORHER: Fehler
-const batches: LogEntry[][] = [];
-sendBatchesAsyncTo(wc, 'logs:append', batches); // Kann undefined sein
-
-// NACHHER: Sicher
-function sendBatchesAsyncTo(
-  wc: any,
-  channel: string,
-  batches: LogEntry[][],
-): void {
-  // Defensive Checks
-  if (!batches || batches.length === 0) return;
-  if (!Array.isArray(batches)) {
-    log.error('[batch] batches is not array:', typeof batches);
-    return;
-  }
-  // ... rest of code
-}
-```
-
-**Prävention:**
-- Immer `Array.isArray()` überprüfen
-- Nullish coalescing nutzen: `batches ?? []`
-- TypeScript strict mode aktivieren
-
----
-
-### Problem: "Memory out of bounds" / App crasht mit Out-of-Memory
-
-**Symptom:**
-```
-FATAL ERROR: CALL_AND_RETRY_LAST Allocation failed
-JavaScript heap out of memory
-```
-
-**Ursache:** Buffer wächst unkontrolliert
-
-**Lösung:**
-```typescript
-// Aktiviere Adaptive Buffer
-import { AdaptiveBuffer } from './AdaptiveBuffer';
-
-const buffer = new AdaptiveBuffer(5000);
-
-// Check regelmäßig
-setInterval(() => {
-  const mem = process.memoryUsage();
-  if (mem.heapUsed / mem.heapLimit > 0.85) {
-    log.error('[critical] Heap usage critical');
-    // Force cleanup
-    global.gc?.(); // Wenn Node mit --expose-gc gestartet
-  }
-}, 5000);
-```
-
-**Sofort-Maßnahme:**
 ```bash
-# Starte mit mehr Heap
-node --max-old-space-size=4096 dist-main/main.cjs
+lsof -i :4445                    # macOS
+netstat -ano | findstr :4445     # Windows
 ```
 
----
+**Es kommen keine TCP-Logs an.** Prüfe, ob der Server läuft, ob Adresse und Port in deiner Anwendung stimmen und ob eine Firewall blockiert. Aktive Filter können neue Einträge ebenfalls verbergen.
 
-### Problem: "IPC message lost" / Daten fehlen beim Renderer
+**TCP-Einträge haben kein Level und keine Zeit.** Die Anwendung sendet reinen Text statt JSON. Passende Konfigurationen für Logback und Log4j 2 stehen in der [README](../../README.md#logs-over-tcp).
 
-**Symptom:**
-```
-[batch-adaptive] send successful: idx=5, totalBatches=50
-[batch-adaptive] send successful: idx=6, totalBatches=50
-# Batch 7 fehlt völlig
-```
+**Neue TCP-Verbindungen werden abgewiesen.** Lumberjack nimmt höchstens 16 Verbindungen gleichzeitig an.
 
-**Ursache:** WebContents zerstört während Batch-Versand
+**Eine Quelle hat angehalten.** Meist ist das Live-Limit erreicht oder ein Fehler aufgetreten. Behebe die Ursache und starte die Quelle selbst neu. In der Zwischenzeit gesendete Einträge können fehlen.
 
-**Lösung:**
-```typescript
-function sendBatchesAsyncTo(
-  wc: any,
-  channel: string,
-  batches: LogEntry[][],
-): void {
-  // CHECK VOR JEDEM SEND
-  batches.forEach((batch, idx) => {
-    setTimeout(() => {
-      // Sicher überprüfen
-      if (!wc) {
-        log.warn('[batch] wc is null at idx', idx);
-        return;
-      }
-      
-      if (wc.isDestroyed?.()) {
-        log.warn('[batch] wc destroyed at idx', idx);
-        return;
-      }
-      
-      // Jetzt sicher zu senden
-      try {
-        wc.send(channel, batch);
-      } catch (e) {
-        log.error('[batch] send failed:', e);
-        // Optional: Retry oder Buffer
-      }
-    }, idx * delay);
-  });
-}
-```
+**HTTP bricht nach 30 Sekunden ab.** So lange wartet Lumberjack auf eine Antwort oder auf weitere Daten. Die Gesamtdauer des Downloads ist nicht begrenzt.
 
----
+**HTTP-Tail lädt jedes Mal die ganze Datei.** Der Server unterstützt keine `Range`-Anfragen. Neue Zeilen erscheinen trotzdem richtig, es entsteht nur mehr Netzwerkverkehr.
 
-## 🟠 HÄUFIGE PROBLEME
+## Langsam oder zu viel Speicher
 
-### Problem: App startet langsam (>15 Sekunden)
+- **Große JSON- und ZIP-Dateien** liest Lumberjack vollständig in den Speicher. Wandle große JSON-Arrays nach Möglichkeit in NDJSON um, also ein Objekt pro Zeile. Solche Dateien verarbeitet die App stückweise.
+- **Speicherlimit:** Unter **Einstellungen → Erweitert → Speicherlimit** sind 512 bis 8192 MB möglich, Standard sind 4096 MB. Die Änderung gilt nach einem Neustart.
+- **Live-Limit:** Ein niedrigeres Limit für Live-Einträge hält den Bestand klein. Es begrenzt die Anzahl der Einträge, nicht den Speicher.
+- **Filterdauer messen:** Unter **Einstellungen → Erweitert** kannst du **Filterleistung messen** einschalten und die Werte exportieren. Der Export enthält keine Loginhalte.
 
-**Checkliste:**
-```
-□ Liegt es am Main Thread?
-  → Überprüfe: "main-loaded" Zeitstempel in Logs
-  
-□ Liegt es am Renderer?
-  → Überprüfe: "renderer-ready" vs "main-loaded"
-  
-□ Liegt es am Asset Loading?
-  → Überprüfe: Icon Loading Logs
-  → Überprüfe: Vite Bundle Size
-```
+## Abstürze und Startprobleme
 
-**Debugging-Tricks:**
+**Schwarzes oder flackerndes Fenster:** Häufig liegt es am Grafiktreiber oder an einer virtuellen Maschine. Starte Lumberjack ohne Hardwarebeschleunigung.
+
+macOS:
+
 ```bash
-# Verbose Logging aktivieren
-LUMBERJACK_DEBUG=1 npm run dev
-
-# Startup Profiler
-node --prof dist-main/main.cjs
-# Dann: node --prof-process isolate-*.log > profile.txt
+LUMBERJACK_DISABLE_GPU=1 /Applications/Lumberjack.app/Contents/MacOS/Lumberjack
 ```
 
-**Quick Fixes:**
-```typescript
-// 1. Icon Loading defer
-setImmediate(() => {
-  loadIcon(); // Nicht sofort
-});
+Windows (PowerShell, im Programmordner):
 
-// 2. Async Settings laden
-app.whenReady().then(async () => {
-  await settingsService.load(); // Nicht blocking
-});
-
-// 3. Lazy Module Loading
-if (needsParsers) {
-  const p = getParsers(); // Nur wenn nötig
-}
+```powershell
+$env:LUMBERJACK_DISABLE_GPU = "1"; .\Lumberjack.exe
 ```
 
----
+**Langsamer Start:** Im App-Log steht `[PERF] Window ready-to-show` mit der Startdauer. Unter Windows bremst oft der Virenscanner. Die portable Version startet langsamer als die installierte, weil sie sich zuerst entpackt.
 
-### Problem: Memory wächst kontinuierlich (Leak?)
+**Absturz während einer Installation unter Windows:** Installationsprogramme, etwa das von Node.js, können Dateien sperren. Im App-Log steht dann möglicherweise `[installer-conflict]`. Das ist nur eine Vermutung der App und kein Beweis. Beende Lumberjack, schließe die Installation ab und starte die App neu. Lumberjack selbst braucht kein installiertes Node.js.
 
-**Symptom:**
-```
-Start: 150MB
-Nach 1h: 400MB
-Nach 2h: 650MB (Crash imminent)
-```
+## App-Log und Absturzberichte
 
-**Diagnose:**
-```bash
-# 1. Checke ob es ein Leak ist
-scripts/detect-memory-leaks.ts
+| System | App-Log | Absturzberichte |
+| --- | --- | --- |
+| Windows | `%APPDATA%\Lumberjack\logs\main.log` | `%APPDATA%\Lumberjack\Crashpad` |
+| macOS | `~/Library/Logs/Lumberjack/main.log` | `~/Library/Application Support/Lumberjack/Crashpad` |
 
-# 2. Heap Snapshot
-node --inspect dist-main/main.cjs
-# Chrome DevTools → Memory → Heap Snapshots
+Weitere Instanzen der App schreiben in `main-<pid>.log` im selben Ordner.
 
-# 3. Überprüfe aktive Sockets
-netstat -an | grep 9999 # TCP Server Port
-```
+Diese Kennungen helfen bei der Suche:
 
-**Häufige Ursachen & Fixes:**
+| Kennung | Thema |
+| --- | --- |
+| `[tcp]` | TCP-Verbindungen |
+| `[http:poll]` | HTTP-Abfragen |
+| `[memory]` | Speicherlimit und Auslastung |
+| `[diag]` | Start, Beenden und Abstürze |
+| `[PERF]` | Startdauer |
 
-**Ursache 1: TCP Sockets nicht geschlossen**
-```typescript
-// FALSCH: Socket bleibt aktiv
-tcpServer.on('connection', (socket) => {
-  socket.on('data', (data) => {
-    // Daten verarbeiten
-    // KEIN socket.destroy() oder socket.end()
-  });
-});
+Wer das Repository ausgecheckt hat, kann mit `npm run diagnose:memory` das App-Log automatisch auswerten.
 
-// RICHTIG: Socket cleanup
-tcpServer.on('connection', (socket) => {
-  const timeout = setTimeout(() => {
-    socket.destroy();
-  }, 5 * 60 * 1000); // 5 min timeout
-  
-  socket.on('data', (data) => {
-    // ...
-  });
-  
-  socket.on('end', () => clearTimeout(timeout));
-  socket.on('error', () => socket.destroy());
-});
-```
+## Einen Fehler melden
 
-**Ursache 2: Event Listener nicht entfernt**
-```typescript
-// FALSCH
-emitter.on('data', callback);
-// Listener wird nie entfernt
+Öffne ein [Issue](https://github.com/moxbo/lumberjack/issues/new/choose) und nenne:
 
-// RICHTIG
-function onData(data) { /* ... */ }
-emitter.on('data', onData);
+- Version von Lumberjack und Betriebssystem
+- was du getan hast und was stattdessen passiert ist
+- Art und ungefähre Größe der Logs
+- die passenden Zeilen aus dem App-Log
 
-// Später:
-emitter.removeListener('data', onData);
-
-// Oder mit once:
-emitter.once('data', callback); // Nur einmal
-```
-
-**Ursache 3: Buffer zu groß**
-```typescript
-// FALSCH: Unbegrenztes Wachstum
-let logBuffer = [];
-while (hasData()) {
-  logBuffer.push(getData()); // Kann Millionen werden
-}
-
-// RICHTIG: Mit Limits
-const adaptiveBuffer = new AdaptiveBuffer(5000);
-if (!adaptiveBuffer.add(entries)) {
-  // Backpressure: DROP die Daten
-  log.warn('Buffer full, dropping entries');
-}
-```
-
----
-
-### Problem: UI friert ein beim Scrolling
-
-**Symptom:**
-```
-[freeze-monitor] Potential main thread freeze detected: frozenMs=2000
-```
-
-**Ursache:** Event Loop blockiert
-
-**Lösung:**
-
-```typescript
-// FALSCH: Blockiert Event Loop
-for (const entry of 10000) {
-  processEntry(entry); // Synchron für alle
-}
-
-// RICHTIG: Mit Chunking
-async function processEntriesChunked(entries: LogEntry[]) {
-  const chunkSize = 100;
-  
-  for (let i = 0; i < entries.length; i += chunkSize) {
-    const chunk = entries.slice(i, i + chunkSize);
-    chunk.forEach(processEntry);
-    
-    // Gib Event Loop eine Chance zu atmen
-    await new Promise(resolve => setImmediate(resolve));
-  }
-}
-```
-
-**Alternative: Worker Thread**
-```typescript
-// Verschiebe zu Worker
-const worker = new Worker('process.worker.ts');
-worker.postMessage({ entries });
-worker.on('message', (result) => {
-  // Ergebnis zurück
-});
-```
-
----
-
-### Problem: Filter/Search ist langsam
-
-**Symptom:**
-```
-Tippe "error" → 500ms Verzögerung bis Ergebnisse
-```
-
-**Ursache:** Such-Logik blockiert
-
-**Lösung:**
-```typescript
-// FALSCH: Synchrone Suche
-function filterLogs(entries: LogEntry[], query: string) {
-  return entries.filter(e => 
-    e.message?.includes(query)
-  ); // Kann Sekunden dauern bei 100k Einträgen
-}
-
-// RICHTIG: Mit Web Worker
-// In Renderer Process
-import SearchWorker from './search.worker.ts';
-
-const worker = new SearchWorker();
-
-function search(query: string) {
-  return new Promise((resolve) => {
-    worker.postMessage({ entries, query });
-    worker.onmessage = (e) => resolve(e.data);
-  });
-}
-
-// In Worker
-self.onmessage = (e) => {
-  const { entries, query } = e.data;
-  const results = entries.filter(e =>
-    e.message?.includes(query)
-  );
-  self.postMessage(results);
-};
-```
-
----
-
-### Problem: TCP Server bindet Port nicht
-
-**Symptom:**
-```
-Error: listen EADDRINUSE :::9999
-```
-
-**Ursache:** Port bereits in Nutzung
-
-**Lösung:**
-```typescript
-// RICHTIG: Mit Fallback-Ports
-async function findAvailablePort(start = 9999): Promise<number> {
-  for (let port = start; port < start + 100; port++) {
-    try {
-      const server = net.createServer();
-      await new Promise<void>((resolve, reject) => {
-        server.listen(port, () => {
-          server.close();
-          resolve();
-        }).on('error', reject);
-      });
-      return port;
-    } catch (e) {
-      // Try next port
-    }
-  }
-  throw new Error('No available port found');
-}
-
-const port = await findAvailablePort();
-```
-
----
-
-## 🟡 WARNUNGEN & EDGE CASES
-
-### Warnung: "Backpressure active, entries dropped"
-
-**Bedeutung:** Buffer ist voll, neue Einträge werden verworfen
-
-**Ist das ein Problem?**
-- ✅ Nein, wenn selten (< 1x pro Minute)
-- ⚠️ Warnung, wenn regelmäßig (mehrmals pro Minute)
-- ❌ Ja, wenn konstant
-
-**Fix:**
-```typescript
-// Erhöhe Buffer bei häufigem Backpressure
-const MAX_PENDING_APPENDS = 10000; // Statt 5000
-
-// Oder implementiere besseren Flow Control
-if (backpressureCount > 100) {
-  // Reduziere Datenquellen
-  networkService.setHttpPollInterval(5000); // Höher
-}
-```
-
----
-
-### Warnung: "Circuit breaker open"
-
-**Bedeutung:** Externe Service antwortet nicht, Circuit Breaker schützt App
-
-**Auswirkung:** Keine HTTP/Elasticsearch Daten, aber App läuft weiter
-
-**Ist das ein Problem?**
-- ❌ Nein, wenn Service wieder antwortet (auto-recovery in 30sec)
-- ⚠️ Warnung, wenn Service lange down ist
-
-**Check:**
-```bash
-# Überprüfe Service
-curl http://external-service:port/health
-
-# Logs überprüfen
-grep "circuit-breaker" ~/.config/Lumberjack/logs/*.log
-```
-
----
-
-### Edge Case: Gleichzeitige Window-Operations
-
-**Problem:** Mehrere Fenster, parallele Log-Updates
-
-**Lösung:**
-```typescript
-// Nutze Window-spezifische Buffer
-const pendingAppendsByWindow = new Map<number, LogEntry[]>();
-
-function enqueueAppendsFor(winId: number, entries: LogEntry[]): void {
-  const list = pendingAppendsByWindow.get(winId) || [];
-  list.push(...entries);
-  pendingAppendsByWindow.set(winId, list);
-}
-
-// Flush per Window
-function flushPendingAppendsFor(win: BrowserWindow): void {
-  const buf = pendingAppendsByWindow.get(win.id);
-  if (!buf?.length) return;
-  
-  const wc = win.webContents;
-  const batches: LogEntry[][] = [];
-  for (let i = 0; i < buf.length; i += MAX_BATCH_ENTRIES) {
-    batches.push(buf.slice(i, i + MAX_BATCH_ENTRIES));
-  }
-  
-  sendBatchesAsyncTo(wc, 'logs:append', batches);
-  pendingAppendsByWindow.delete(win.id);
-}
-```
-
----
-
-## 📝 Debug-Tipps
-
-### Enable Debug Logging
-```bash
-LUMBERJACK_DEBUG=1 npm run dev
-```
-
-### Alle [batch-adaptive] Logs sehen
-```bash
-grep "\[batch-adaptive\]" ~/.config/Lumberjack/logs/*.log
-```
-
-### Memory Timeline
-```bash
-while true; do
-  ps aux | grep Lumberjack | grep -v grep | awk '{print $6}' >> mem.log
-  sleep 5
-done
-
-# Plot: gnuplot or Excel
-```
-
-### CPU Profiler
-```bash
-node --prof dist-main/main.cjs
-node --prof-process isolate-*.log > profile.txt
-cat profile.txt
-```
-
----
-
-## 🎯 Checklist: Vor Production Deployment
-
-```
-Performance
-□ Startup < 5 Sekunden
-□ Memory < 200MB bei 50k Logs
-□ CPU < 30% bei normalen Operationen
-□ Event Loop Lag < 50ms
-□ Scroll smooth (>45 FPS)
-
-Stabilität
-□ Keine Crashes in 24h Testing
-□ TCP/HTTP nicht-blockierend
-□ Graceful Error Handling
-□ Log Rotation funktioniert
-
-Memory Leaks
-□ Kein kontinuierliches Wachstum
-□ Sockets werden geschlossen
-□ Event Listener werden entfernt
-□ Worker Threads terminieren
-
-Edge Cases
-□ Mehrere Fenster parallel
-□ Schnelle Datenquellen
-□ Offline/Netzwerkfehler
-□ Große Dateien (>500MB)
-
-Testing
-□ Alle Tests grün
-□ Keine TypeScript Fehler
-□ ESLint/Prettier OK
-□ Chrome DevTools funktioniert
-```
-
----
-
-## 📞 Support
-
-### Logs durchsuchen
-```bash
-# Finde Fehler
-grep ERROR ~/.config/Lumberjack/logs/*.log
-
-# Finde Performance-Probleme
-grep "\[freeze-monitor\]\|\[batch-adaptive\]\|\[memory\]" ~/.config/Lumberjack/logs/*.log
-
-# Zeitbereich
-grep "2025-11-12" ~/.config/Lumberjack/logs/*.log
-```
-
-### Externe Ressourcen
-- [Electron Debugging](https://www.electronjs.org/docs/tutorial/debugging-main-process)
-- [Node.js Profiling](https://nodejs.org/en/docs/guides/simple-profiling/)
-- [Chrome DevTools Tips](https://developer.chrome.com/docs/devtools/memory-problems/)
+Entferne vorher vertrauliche Inhalte, denn Issues sind öffentlich. Sicherheitslücken meldest du bitte wie in [SECURITY.md](../../SECURITY.md) beschrieben.

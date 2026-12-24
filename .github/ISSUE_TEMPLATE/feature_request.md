@@ -1,41 +1,19 @@
 ---
-name: Feature Request
-about: Suggest an idea for this project
-title: '[FEATURE] '
+name: Feature request
+about: Suggest an improvement for Lumberjack
+title: "[FEATURE] "
 labels: enhancement
-assignees: ''
+assignees: ""
 ---
 
-## 🚀 Feature Request
+### What are you trying to do?
 
-### Is your feature request related to a problem?
+<!-- Describe the task or problem, not only the solution. -->
 
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+### What would help?
 
-### Describe the solution you'd like
+### How do you handle it today?
 
-A clear and concise description of what you want to happen.
+### Anything else?
 
-### Describe alternatives you've considered
-
-A clear and concise description of any alternative solutions or features you've considered.
-
-### Use Case
-
-Describe the use case for this feature. How would you use it?
-
-### 📸 Mockups / Examples
-
-If applicable, add mockups, screenshots, or examples from other applications.
-
-### ➕ Additional Context
-
-Add any other context or screenshots about the feature request here.
-
-### 🎯 Priority
-
-How important is this feature to you?
-- [ ] Critical - I can't use Lumberjack effectively without it
-- [ ] High - It would significantly improve my workflow
-- [ ] Medium - Nice to have
-- [ ] Low - Just an idea
+<!-- Examples, sketches or screenshots. Remove confidential data first. -->

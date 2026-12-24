@@ -1,171 +1,104 @@
-# 🚀 Erste Schritte mit Lumberjack
+# Erste Schritte mit Lumberjack
 
-Willkommen! Diese Seite führt dich in unter **5 Minuten** durch die wichtigsten
-Funktionen von Lumberjack.
+Die Installation ist in der [README](../../README.md#install) beschrieben. Diese Seite zeigt, wie du Logs lädst, durchsuchst und auswertest.
 
----
+## Logs laden
 
-## 📦 Installation
+| Quelle | So geht's |
+| --- | --- |
+| Datei | **Datei → Datei öffnen…** (`Strg/Cmd+O`) oder Datei ins Fenster ziehen. Unterstützt werden `.log`, `.json`, `.jsonl`, `.ndjson`, `.txt` und `.zip`. |
+| Lokale Datei verfolgen | Befehlspalette öffnen (`Strg/Cmd+K`) und **Datei beobachten (Tail)** wählen |
+| TCP | **Netzwerk → TCP starten**, danach die Anwendung an Port 4445 senden lassen ([Beispiele](../../README.md#logs-over-tcp)) |
+| HTTP | Im Menü **Netzwerk** einmal laden, regelmäßig abfragen (Poll) oder mitlesen (Tail) |
+| Elasticsearch | Verbindung unter **Einstellungen → Verbindungen → Elasticsearch** eintragen, dann die Elastic-Suche öffnen |
 
-Siehe Hauptseite: [../../README.md#-quick-start](../../README.md#-quick-start)
-für die plattformspezifischen Schritte (Homebrew, DMG, Portable, Setup, AppImage).
+**HTTP einmal laden und Poll:** Lumberjack verarbeitet Text, JSONL und JSON-Arrays schon während des Downloads. Die Antwort darf beliebig groß sein, eine einzelne Zeile oder ein einzelnes Array-Element höchstens 16 MiB. Bricht die Übertragung ab, bleiben bereits gespeicherte Einträge erhalten. Der Poller stoppt dann, damit nichts doppelt eingelesen wird.
 
----
+**Live-Limit:** Alle Live-Quellen eines Fensters teilen sich ein Limit von 500.000 Einträgen. Ist es erreicht, stoppen die Quellen. Erhöhe das Limit unter **Einstellungen → Erweitert** oder leere die Logs und starte die Quellen danach selbst neu.
 
-## 🪵 Logs in Lumberjack laden
+## Der Arbeitsbereich
 
-Du hast mehrere Wege, Logs zu sehen:
+In der oberen Leiste findest du **Öffnen**, **Exportieren** und die Suche. Weitere Aktionen stehen hinter den drei Punkten. Aktive Filter erscheinen darunter als Chips, die du einzeln entfernen kannst.
 
-1. **Datei öffnen** – `Datei → Datei öffnen…` (oder `Ctrl/Cmd+O`)
-2. **TCP-Streaming** – Konfiguriere deine App so, dass sie Logs an
-   `localhost:4445` sendet. Beispiel-Konfigurationen für Logback / Log4j2 /
-   Log4j 1.x findest du in der
-   [Haupt-README](../../README.md#-tcp-log-streaming-configuration).
-3. **HTTP-Tailing** – `Datei → HTTP URL tailen…`, ideal für Spring Boot
-   Actuator (`/actuator/logfile`). Nur neue Bytes werden per
-   `Range`-Request übertragen.
-4. **Datei-Tail** – `Datei → Datei tailen…` für lokale Log-Dateien mit
-   Live-Updates (inklusive Rotation).
-5. **Elasticsearch** – Über die Elasticsearch-Suchmaske gezielt Indizes
-   abfragen.
+### Aktionen für Einträge
 
-**HTTP Einmal laden und Poll:** Text, JSONL und JSON-Arrays werden während
-des Downloads in kleinen Paketen verarbeitet, ohne feste Grenze für die
-Gesamtgröße der Antwort. Pro Textzeile bzw. JSON-Array-Element gilt ein
-Speicherlimit von 16 MiB. Ungültige oder abgebrochene JSON-Arrays werden als
-Fehler gemeldet; bereits gespeicherte Pakete bleiben erhalten. Nach einem
-Fehler mit bereits gespeicherten Einträgen stoppt der Poller, statt die
-Antwort erneut einzulesen.
+Ein Rechtsklick auf eine Zeile öffnet das Menü mit den Eintragsaktionen. Du erreichst es auch über das ⋯ neben der Anzahl ausgewählter Einträge, mit `Umschalt+F10` oder mit der Kontextmenütaste.
 
----
+Ein Rechtsklick **innerhalb** der Auswahl gilt für alle ausgewählten Zeilen, ein Rechtsklick **außerhalb** nur für die angeklickte Zeile. Bei genau einer Zeile kannst du direkt nach ihrem Logger oder Thread filtern.
 
-## Arbeitsbereich und Details
+### Details
 
-Die obere Leiste bündelt **Öffnen**, **Exportieren** und die Suche.
-Weitere Aktionen erreichst du über die Schaltfläche mit den drei Punkten.
-Aktive Filter erscheinen darunter als einzeln entfernbare Chips; die Zähler
-zeigen weiterhin Gesamtmenge, gefilterte und ausgewählte Einträge.
+Die Details stehen wahlweise unten oder rechts. In schmalen Fenstern rutschen sie automatisch nach unten. Die Trennlinie lässt sich ziehen oder mit Tab ansteuern und mit den Pfeiltasten verschieben.
 
-Für **Eintragsaktionen** gibt es ein eigenes ⋯ neben der Anzahl ausgewählter
-Einträge. Rechtsklick auf eine Zeile, `Umschalt+F10` oder die Kontextmenütaste
-bei fokussierter Liste öffnen dasselbe Menü. Mit ↑/↓ und Enter wählst du eine
-Aktion, mit Esc schließt du das Menü. Ein Rechtsklick **innerhalb** der Auswahl
-behält alle ausgewählten Zeilen für Kopieren und Markieren; ein Rechtsklick
-**außerhalb** wirkt nur auf die angeklickte Zeile. Bei genau einer Zeile kannst
-du direkt nach ihrem Logger oder Thread filtern, sofern das Feld belegt ist.
+Der Tab **Stacktrace** ist nur auswählbar, wenn der Eintrag einen enthält. Unter **Erweitert** findest du die **Rohdaten**. Bei sehr großen Einträgen ist diese Vorschau gekürzt; vollständige Daten liefert der Export.
 
-Mit den beiden Layout-Schaltflächen stehen die Details **unten** oder **rechts**.
-Die Wahl wird unabhängig vom Hell-/Dunkelmodus gespeichert. Bei schmalen Fenstern
-erscheinen die Details automatisch unten; beim Verbreitern kehrt das gewählte
-Layout zurück. Ziehe die Trennlinie zum Vergrößern oder fokussiere sie mit Tab
-und verwende die Pfeiltasten.
+### Logs leeren
 
-Die Detailansicht bietet **Nachricht**, **Stacktrace** und **Kontext**.
-Ohne Stacktrace bleibt der Tab sichtbar, ist aber nicht auswählbar. Ein
-ausgelagerter Stacktrace lässt sich wie gewohnt öffnen und wird bei Bedarf geladen.
-Unter **Erweitert** kannst du bei Bedarf den standardmäßig eingeklappten Bereich
-**Rohdaten** öffnen. Die Vorschau zeigt gespeicherte Quelldaten oder die verfügbaren
-Eintragsfelder und ist bei sehr großen Einträgen begrenzt; für vollständige Daten
-verwende den Export. Nach dem Schließen öffnet eine erneute Zeilenauswahl die
-Details wieder.
+**Logs leeren** entfernt alle Einträge, Live-Quellen laufen weiter. Der Speicherplatz auf der Festplatte wird erst kurz danach im Hintergrund frei.
 
-Die untere Statusleiste zeigt laufende Vorgänge und Verbindungen. Während
-**Logs leeren** läuft, ist ein erneuter Löschauftrag gesperrt.
-Nach Abschluss laufender Schreibvorgänge wechselt Lumberjack auf eine neue,
-leere Datenbank. Die bisherige Datenbank wird anschließend im Hintergrund
-freigegeben; deshalb kann die belegte Plattenkapazität verzögert sinken.
-Schlägt das Vorbereiten der neuen Datenbank fehl, bleibt der bisherige Bestand
-erhalten und die Aufnahme pausiert.
+## Suchen und filtern
 
----
+Die **Suche oben** springt von Treffer zu Treffer und blendet nichts aus. Die **Filter** bestimmen, welche Einträge überhaupt in der Liste stehen.
 
-## 🔎 Filtern
+| Eingabe | Findet |
+| --- | --- |
+| `error\|warn` | „error“ oder „warn“ |
+| `service&timeout` oder `service timeout` | beide Begriffe |
+| `QcStatus&!CB23` | „QcStatus“ ohne „CB23“ |
+| `xml&(CB\|AGV)` | „xml“ zusammen mit „CB“ oder „AGV“ |
+| `"connection refused"` | genau diese Wortfolge |
+| `Tom\&Jerry` | ein echtes `&` |
 
-Lumberjack hat eine Mini-Filter-Sprache:
+Diese Syntax gilt für die Suche und den Nachrichtenfilter. Statt der Zeichen kannst du auch `AND`, `OR` und `NOT` in Großbuchstaben schreiben.
 
-Die **Suche oben** wird mit Enter übernommen und navigiert durch Treffer in der
-bestehenden Liste; sie ist kein zusätzlicher Nachrichtenfilter. Ein neuer
-Suchbegriff lässt die gefilterte Liste und deren Zähler stehen, während neue
-Treffer ermittelt werden. Eine bereits abgeschlossene
-Filterung wird bei unveränderten Filtern und Daten wiederverwendet.
+**Eingaben übernehmen:** Enter übernimmt genau das, was du getippt hast. Einen Vorschlag aus dem Verlauf wählst du per Klick oder mit ↑/↓ und Enter. Esc schließt die Vorschläge. Ein weiteres Enter in der unveränderten Suche springt zum nächsten Treffer.
 
-In der **Suche** und den Filtern **Logger**, **Thread** und **Nachricht** gilt:
-Enter übernimmt den getippten Text, auch wenn der Mauszeiger über einem
-Verlaufsvorschlag steht. Einen Vorschlag übernimmst du per Klick oder mit ↑/↓
-und Enter. Weitertippen oder Einfügen hebt die Vormerkung auf. Esc schließt
-die offene Vorschlagsliste, ohne den Entwurf zu löschen. Ein weiteres Enter
-in der unverändert bestätigten Suche springt zum nächsten Treffer.
+**Mindestlevel:** Das Level ist eine Untergrenze. WARN zeigt also auch ERROR und FATAL.
 
-Zeigen die Listenfilter keine Einträge, führt **Filter bearbeiten** zu den
-einzelnen Kriterien. Entfernst du dort nur den Logger, bleiben etwa Mindestlevel
-und Suchtext erhalten. **Filter und Suche zurücksetzen** löscht dagegen alle
-Kriterien und den Suchtext. **Ab WARN anzeigen** in der Befehlspalette meint
-dasselbe Mindestlevel wie in der Filterleiste: WARN, ERROR und FATAL.
+**Keine Treffer?** **Filter bearbeiten** führt dich zu den einzelnen Kriterien. **Filter und Suche zurücksetzen** löscht alles auf einmal.
 
-Ein neuer Volltextsuchbegriff muss weiterhin die relevanten Nachrichten prüfen;
-ein Volltextindex wird nicht aufgebaut.
-Bei sehr großen Beständen helfen vorab gesetzte Level-, Logger-, Zeit- oder
-Kontextfilter, die Suchmenge zu begrenzen.
+**Sehr viele Einträge?** Ein neuer Suchbegriff muss alle infrage kommenden Nachrichten prüfen. Setze zuerst Level, Logger oder Kontext, dann geht es schneller.
 
-| Operator | Bedeutung | Beispiel          |
-|----------|-----------|-------------------|
-| `&`      | UND       | `service&timeout` |
-| `\|`     | ODER      | `error\|warn`     |
-| `!`      | NICHT     | `QcStatus&!CB23`  |
+### Nach Kontextwerten filtern (MDC)
 
-**Filter-Profile** (`Filter → Profile`):
+Öffne **DC-Filter…** und wähle einen Schlüssel, zum Beispiel `TraceID`. Mehrere Werte trennst du mit `|`. Ein leeres Feld steht für alle Werte. `F2` zeigt bekannte Werte an. Einzelne Zeilen lassen sich ausschalten, ohne sie zu löschen. In den Details übernimmt **+ Filter** einen Wert direkt.
 
-- Speichern, Suchen, Import/Export
-- Undo nach versehentlichem Überschreiben
+### Filterprofile
 
-**MDC-/Diagnostic-Context-Filter:** Klicke auf einen MDC-Schlüssel in einer
-Zeile, um nach diesem Wert zu filtern.
+Über **Profile** in der Filterleiste speicherst du die aktuellen Filter. Der Export kopiert alle Profile als JSON in die Zwischenablage. Zum Importieren fügst du dieses JSON wieder ein. Ein versehentlich gelöschtes Profil kannst du wiederherstellen.
 
----
+## Markieren, benachrichtigen, auswerten
 
-## 🔖 Bookmarks
+- **Lesezeichen:** Markiere Einträge über das Kontextmenü mit einer Farbe. Die Liste **Lesezeichen** führt dich zu ihnen zurück.
+- **Alerts:** Lege über die Befehlspalette unter **Alerts…** Regeln an. Passt ein neuer Eintrag, meldet sich Lumberjack.
+- **Statistik:** **Statistik anzeigen** in der Befehlspalette wertet die sichtbaren Einträge aus.
+- **Export:** `Strg/Cmd+Umschalt+E` speichert die aktuelle Ansicht als HTML, TXT, JSON, NDJSON, CSV oder Markdown.
 
-- Eintrag markieren: `Ctrl/Cmd+D` oder Kontextmenü → *Bookmark*
-- Übersicht: Bookmark-Popover in der Toolbar
-- Bookmarks bleiben über Filteränderungen erhalten
+## Tastenkürzel
 
----
+| Aktion | Kürzel |
+| --- | --- |
+| Datei öffnen | `Strg/Cmd+O` |
+| Neues Fenster | `Strg/Cmd+N` |
+| Ansicht exportieren | `Strg/Cmd+Umschalt+E` |
+| Einstellungen | `Strg/Cmd+,` |
+| Befehlspalette | `Strg/Cmd+K` |
+| Suche | `Strg/Cmd+F` |
+| Filterleiste ein- und ausblenden | `Strg/Cmd+Umschalt+F` |
+| Hilfe | `F1` |
 
-## 🔔 Alert-Regeln
+In der Liste:
 
-Unter `Einstellungen → Alerts` kannst du Regeln definieren (Level, Text, MDC),
-die bei passenden Log-Einträgen eine native OS-Notification auslösen.
+| Aktion | Kürzel |
+| --- | --- |
+| Zeile wechseln | `↑` `↓` oder `k` `j` |
+| Bereich auswählen | `Umschalt` und Pfeiltaste |
+| Zum Anfang oder Ende | `Home` `End` oder `g` `G` |
+| Nächster oder vorheriger Treffer | `n` oder `N` |
+| Auswahl aufheben | `Esc` |
 
----
+## Sprache
 
-## 🌍 Sprache umschalten
+Unter **Einstellungen → Allgemein** wechselst du zwischen Deutsch und Englisch.
 
-`Einstellungen → Sprache` – Deutsch oder Englisch. Sowohl die Renderer-UI als
-auch das Electron-Menü werden umgestellt.
-
----
-
-## ⌨️ Wichtige Shortcuts
-
-| Aktion                   | Shortcut                           |
-|--------------------------|------------------------------------|
-| Datei öffnen             | `Ctrl/Cmd+O`                       |
-| Suchen                   | `Ctrl/Cmd+F`                       |
-| Bookmark setzen          | `Ctrl/Cmd+D`                       |
-| Nächster/Voriger Treffer | `F3` / `Shift+F3`                  |
-| Auswahl löschen          | `Esc`                              |
-| Listennavigation         | `↑` `↓` `Home` `End` `PgUp` `PgDn` |
-
----
-
-## 🆘 Probleme?
-
-→ [TROUBLESHOOTING_AND_FAQ.md](TROUBLESHOOTING_AND_FAQ.md)
-
-→ Logs der App findest du unter:
-
-| OS      | Pfad                                 |
-|---------|--------------------------------------|
-| Windows | `%APPDATA%\Lumberjack\logs\main.log` |
-| macOS   | `~/Library/Logs/Lumberjack/main.log` |
-| Linux   | `~/.config/Lumberjack/logs/main.log` |
+Falls etwas nicht klappt, hilft die Seite [Probleme lösen](TROUBLESHOOTING_AND_FAQ.md).

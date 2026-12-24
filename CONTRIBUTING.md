@@ -1,375 +1,141 @@
 # Contributing to Lumberjack
 
-Thank you for your interest in contributing to Lumberjack! This document describes how you can contribute to the project.
+Bug reports, ideas and pull requests are welcome. For larger features, please open an issue first so we can agree on the approach.
 
----
+## Set up the project
 
-## 🚀 Quick Start
+You need Git and Node.js 22.22.1 or later, including npm.
 
 ```bash
-# Clone the repository
 git clone https://github.com/moxbo/lumberjack.git
 cd lumberjack
-
-# Install dependencies
 npm install
-
-# Start development mode
 npm run dev
 ```
 
-### Dependency updates
+The [architecture overview](docs/developer/ARCHITECTURE.md) explains how the app is put together. If you change log storage, search or live sources, also read the [renderer hooks guide](src/hooks/README.md).
 
-Use the Node.js version range declared in `package.json`. Update dependencies
-with `npx npm-check-updates --upgrade --reject typescript`, then run
-`npm update` to refresh the lockfile, including transitive dependencies.
-Check `overrides` as well. Retain TypeScript 6.0.x until the stable
-`@typescript-eslint/parser` supports TypeScript 7; its current peer range is
-`>=4.8.4 <6.1.0`. Do not bypass this constraint with `--force` or
-`--legacy-peer-deps`. Commit both `package.json` and `package-lock.json`
-together. `npm run prepack:app` regenerates the release manifest from the
-root manifest; do not edit `release/app/package.json` manually.
+## Make a change
 
-For a review before upgrading, use the [ncu-review Copilot skill](.github/skills/ncu-review/SKILL.md).
-Once the skill is on the default branch, assign an issue to Copilot with a prompt such as:
-“Use ncu-review to report required migrations and identify workarounds we can remove. Do not modify files.”
+1. Create a branch, for example `feature/my-feature` or `fix/my-bug`.
+2. Add tests for new behavior and fixed bugs.
+3. Run `npm run lint` and `npm test`.
+4. Open a pull request against `main` and fill in the template.
 
----
+A pre-commit hook runs ESLint and Prettier on staged TypeScript files and Prettier on JSON, CSS and HTML. Markdown files are not formatted automatically.
 
-## 📋 Contribution Workflow
+### Commit messages
 
-### 1. Create or Find an Issue
+We use [Conventional Commits](https://www.conventionalcommits.org/), because the changelog is generated from them:
 
-- Check if an issue already exists
-- For new features: Create an issue and wait for feedback
-- For bugs: Create an issue with reproduction steps
+```text
+feat(filters): save filter profiles
+fix(tcp): keep the last line when a client disconnects
+docs: describe the HTTP tail
+```
 
-### 2. Fork & Branch
+Common types are `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci` and `chore`. `chore` commits do not appear in the changelog.
+
+### Code conventions
+
+With Preact 11, import `createPortal`, event types and `CSSProperties` from `preact`. Only JSX-specific types such as `JSX.Element` remain in `JSX`.
+
+- DOM refs must include `null`, for example `RefObject<HTMLInputElement | null>`.
+- Function components accept `ref` as a prop without `forwardRef`.
+- Give CSS lengths a unit (`height: "32px"`). `opacity`, `zIndex` and similar values stay numeric.
+- Use `onFocusIn` and `onFocusOut` for delegated focus handling. Native `focus` and `blur` events do not bubble.
+
+## Tests
+
+| Command | What it covers |
+| --- | --- |
+| `npm test` | Unit tests |
+| `npm run test:coverage` | Unit tests with coverage report |
+| `npm run test:integration` | Elasticsearch and OpenSearch in containers; needs Docker |
+| `npm run test:smoke` | Script-based checks for parsers, filters and services |
+| `npm run test:e2e` | Builds the app and runs the Electron tests; needs a display |
+| `npx tsc -p tsconfig.json --noEmit` | Type check |
+
+To run a single test file, use `npx vitest run src/utils/__tests__/msgFilter.test.ts` or `npx playwright test tests/e2e/settings.spec.ts`. Playwright tests need a current build, so run `npm run build:prod` first.
+
+CI also runs the desktop test below against the built app. It uses a temporary profile and checks import, filters, exported files and saved settings:
 
 ```bash
-# Create fork (via GitHub UI)
-# Then:
-git clone https://github.com/YOUR_USERNAME/lumberjack.git
-cd lumberjack
-git checkout -b feature/my-feature
-# or
-git checkout -b fix/my-bugfix
+npm run build
+npx --no-install playwright test tests/e2e/refactored-data-flow.spec.ts
 ```
 
-### 3. Develop
+On Linux without a display, prefix the second command with `xvfb-run -a`. Performance measurements are described in [PERFORMANCE.md](docs/developer/PERFORMANCE.md).
+
+## Builds
+
+| Command | Result |
+| --- | --- |
+| `npm run build:x64` | Windows installer |
+| `npm run build:portable:x64` | Windows portable EXE |
+| `npm run build:mac:dmg` | macOS DMG and ZIP |
+| `npm run build` | Runtime files and release manifest, without packaging |
+| `npm run build:prod` | Runtime files only |
+| `npm run build:electron` | Electron bundles without the renderer |
+
+Packages end up in `release/build/`. Their version comes from `RELEASE_VERSION`, otherwise from the Git tag on the current commit. After a stable tag, builds are named `<version>-dev.<commits>`; in all other cases the version in `package.json` applies.
+
+## Dependency updates
 
 ```bash
-# Development mode
-npm run dev
-
-# Run tests
-npm test
-
-# Linting
-npm run lint
-
-# Formatting
-npm run format
+npx npm-check-updates --upgrade --reject typescript
+npm update
 ```
 
-### 4. Commit & Push
+Commit `package.json` and `package-lock.json` together and check `overrides` as well. TypeScript stays on 6.0.x until `@typescript-eslint/parser` supports TypeScript 7; do not bypass this with `--force` or `--legacy-peer-deps`. Never edit `release/app/package.json` by hand, because `npm run prepack:app` generates it.
+
+To review updates before installing them, use the [ncu-review Copilot skill](.github/skills/ncu-review/SKILL.md).
+
+## Releases
+
+Releases follow [Semantic Versioning](https://semver.org). The helper script does all the work:
 
 ```bash
-git add .
-git commit -m "feat: Description of the feature"
-git push origin feature/my-feature
+npm run release -- 1.4.0-beta.1   # beta
+npm run release -- 1.4.0-rc.1     # release candidate
+npm run release -- 1.4.0          # stable
 ```
 
-### 5. Pull Request
+It checks the working tree, updates the version and `CHANGELOG.md`, creates commit and tag, and pushes both after you confirm. The pushed tag starts the release workflow.
 
-- Create PR against `main` branch
-- Fill out the PR template
-- Wait for CI checks
+Publish a release candidate before each stable version and leave the code unchanged in between. The script warns you if a stable release contains commits that no beta or release candidate included.
 
----
+Beta and RC versions get their own changelog entry. A stable entry collects **all** changes since the last stable version.
 
-## 📝 Commit Conventions
+| Command | Purpose |
+| --- | --- |
+| `npm run changelog:since-stable` | Preview the changes for the next stable release |
+| `npm run changelog:unreleased` | Preview the changes since the last tag |
+| `npm run changelog:next -- v1.4.0` | The same preview under a version heading |
+| `npm run release:notes` | Print the notes of the latest version |
 
-We use [Conventional Commits](https://www.conventionalcommits.org/):
+### Required checks
 
-| Prefix | Usage |
-|--------|-------|
-| `feat:` | New features |
-| `fix:` | Bug fixes |
-| `docs:` | Documentation |
-| `style:` | Formatting (no code change) |
-| `refactor:` | Code refactoring |
-| `test:` | Add/modify tests |
-| `chore:` | Maintenance, dependencies |
+The release workflow builds and publishes only if CI and the integration tests passed for the exact commit of the tag. This covers linting, type check, unit tests on Ubuntu, Windows and macOS, the desktop test and the container tests.
 
-**Examples:**
-```
-feat: Add TCP listener for real-time logs
-fix: Icon now displays correctly in taskbar
-docs: Extend README with build instructions
-```
+- Successful push or manual runs for the same commit are reused. Pull request runs are not, because they may have tested a merge commit.
+- The latest run counts. The workflow waits up to 40 minutes for a running one. A failed, cancelled or skipped check stops the release, even if an older run succeeded.
+- If no run appears within 30 seconds, the workflow starts the missing one itself.
+- API errors stop the release.
+- Promoting an existing pre-release goes through the same checks but reuses its files.
 
-> 💡 Commits following this convention are automatically picked up by
-> [`git-cliff`](https://git-cliff.org) and grouped into `CHANGELOG.md`
-> categories (Added / Fixed / Performance / Changed / …).
-> See [Release Workflow](#-release-workflow) below.
+If a check fails, the prepared draft stays unpublished.
 
----
+### Windows packages
 
-## 🚢 Release Workflow
+The workflow builds installer and portable EXE from the same application files. The ZIP leaves out `resources/app-update.yml` and the installer's elevation helper. That update file is how the app recognizes an installed version, so it must stay in the installer.
 
-This project uses **[Keep a Changelog](https://keepachangelog.com)** + **[Semantic Versioning](https://semver.org)**.
-`CHANGELOG.md` is the single source of truth. Pre-Releases (`-beta.N` / `-rc.N`)
-get their own version entry; on the next stable release **all commits since the
-last stable tag are aggregated** into the new stable entry — including changes
-that were never part of any beta.
+Before publication, a fresh Windows machine downloads the new installer and the previous stable version. It verifies name, version, size, checksum and blockmap. Then it installs the old version, saves a setting, upgrades, checks that version and setting are correct, and uninstalls. Without a previous version to compare, or if any step fails, nothing is published.
 
-### Day-to-day
+Only versioned packages, blockmaps and the update manifests (`latest.yml`, `latest-mac.yml`) may be part of a release. Remove files such as `builder-debug.yml` before promoting an older pre-release.
 
-Just write Conventional Commits. The `## [Unreleased]` section in `CHANGELOG.md`
-can be regenerated anytime to preview what the next release will contain:
+`npm run release:win` and `npm run release:mac` upload local builds to a **draft**, not to a public release. Signing is described in the [code signing guide](docs/developer/CODE_SIGNING_GUIDE.md#windows-release-signing).
 
-```bash
-npm run changelog:unreleased     # Preview Unreleased block (stdout)
-npm run changelog:since-stable   # Preview all commits since last STABLE tag
-                                  # (= what the next full release will contain)
-```
+## License
 
-### Cutting a Beta
-
-```bash
-# Einfach (empfohlen) — der Helper macht alles:
-npm run release -- 1.0.16-beta.1
-
-# Oder manuell:
-# 1) Bump version (e.g. 1.0.16-beta.1) in package.json
-# 2) Regenerate full CHANGELOG.md and commit
-npm run changelog
-git add CHANGELOG.md package.json
-git commit -m "chore: release 1.0.16-beta.1 [skip ci]"
-git tag -a v1.0.16-beta.1 -m "Release 1.0.16-beta.1"
-git push origin main
-git push origin v1.0.16-beta.1
-```
-
-### Cutting a Release Candidate (recommended before every Full Release)
-
-```bash
-npm run release -- 1.0.16-rc.1
-```
-
-Same as beta, but tagged `vX.Y.Z-rc.1`. The RC must contain exactly the code
-intended for the stable release. If no blocker shows up, promote it.
-
-### Cutting a Full / Stable Release
-
-> 🟢 **Best Practice:** Don't release a stable version that contains commits
-> not previously shipped in at least a beta or RC. The `scripts/release.sh`
-> helper detects this and asks for confirmation.
-
-```bash
-# Einfach (empfohlen):
-npm run release -- 1.0.16
-
-# Oder manuell:
-# 1) Bump version (e.g. 1.0.16) in package.json
-# 2) Aggregate all commits since the last stable tag into the new entry
-npm run changelog
-git add CHANGELOG.md package.json
-git commit -m "chore: release 1.0.16 [skip ci]"
-git tag -a v1.0.16 -m "Release 1.0.16"
-git push origin main
-git push origin v1.0.16
-```
-
-> ⚠️ **Wichtig:** Tags **explizit** pushen (`git push origin <tag>`).
-> `git push --follow-tags` pusht **keine** Tags, wenn der Branch bereits
-> up-to-date ist — der Helper macht es richtig.
-
-`npm run release:notes` emits a Markdown snippet suitable for the GitHub Release
-body (no header, just the latest version's entries).
-
-### Required Release Checks
-
-Every tag-triggered or manual release requires successful CI and integration
-checks before building release artifacts. Lint/format checks, the TypeScript
-typecheck, unit tests with coverage on Ubuntu/Windows/macOS, the Electron smoke
-test of the production build, and container integration tests
-must all succeed. Failed, cancelled, or skipped required checks block both the
-release build and publication; a prepared draft is not published.
-
-To run the desktop gate locally, run `npm run build`, then
-`npx --no-install playwright test tests/e2e/refactored-data-flow.spec.ts`
-(prefix the latter with `xvfb-run -a` on headless Linux). The tests use a fresh
-profile and verify file import, filtering, exported contents and settings persistence.
-
-`npm run build` generates the release manifest/resources and calls `build:prod`
-once. Use `npm run build:prod` when only runtime bundles are needed, or
-`npm run build:electron` for the Electron bundles without the Vite renderer.
-
-The release tag is resolved to an immutable commit SHA, shared by all checks,
-release builds, and finalization. Existing tags are released unchanged. Successful
-push/manual workflow runs from this repository are reused only for that exact SHA,
-after verifying every required job. The latest matching run is authoritative:
-pending runs are awaited for up to 40 minutes; failed, cancelled, or skipped checks
-block the release rather than falling back to an older success. PR runs are not
-reused because they may have tested a merge commit instead.
-
-To handle simultaneous branch/tag pushes, discovery allows 30 seconds for runs to
-appear. If no matching run exists, only the missing reusable workflow is executed.
-API errors block the release. Manual pre-release promotions use the same gate
-before publication, even though they reuse existing artifacts and skip the release
-build.
-
-### Windows release artifacts
-
-The Windows job builds x64 NSIS and portable in one electron-builder invocation.
-The standalone ZIP uses the same `win-unpacked` files but omits
-`resources/app-update.yml` and the installer elevation helper. Keep the update
-manifest in NSIS: its presence distinguishes an installed app from a ZIP build.
-README screenshots are not runtime assets.
-
-The workflow stages only versioned distribution files, blockmaps and the GitHub
-updater manifests (`latest.yml` / `latest-mac.yml`, including for beta and RC).
-Missing, empty or unexpected public assets block finalization; build diagnostics
-such as `builder-debug.yml` do not belong on a release. Remove any such legacy
-extras before promoting an older pre-release. Local `release:win` and
-`release:mac` uploads target **drafts**, not public releases.
-
-Before publication (including promotion), a fresh Windows runner downloads
-the candidate setup and the most recent **lower stable version** from GitHub.
-It checks the referenced EXE name, version, byte size, SHA-512 and blockmap,
-then installs the predecessor in a path containing spaces, saves a setting in
-the installed app, upgrades without passing the path again, checks the version
-and saved setting in the new app, and silently uninstalls. A missing baseline
-or a failed upload/check blocks publication rather than skipping the test.
-Immediately before publication, the workflow confirms that the release and its
-asset IDs and digests are unchanged since the installer check.
-For signature enforcement, see the [Windows signing guide](docs/developer/CODE_SIGNING_GUIDE.md#windows-release-signing).
-
-### Quick Reference
-
-| Script                            | Purpose                                                  |
-|-----------------------------------|----------------------------------------------------------|
-| `npm run release -- X.Y.Z`        | **Helper:** Bump + CHANGELOG + Commit + Tag + Push       |
-| `npm run changelog`               | Regenerate full `CHANGELOG.md`                           |
-| `npm run changelog:unreleased`    | Preview `[Unreleased]` block                             |
-| `npm run changelog:next`          | Preview next version block (uses `package.json` version) |
-| `npm run changelog:since-stable`  | Aggregate commits since last **stable** tag              |
-| `npm run release:notes`           | Markdown snippet for GitHub Release body                 |
-
----
-
-## 🧪 Tests
-
-### Run Unit Tests
-
-```bash
-npm test
-```
-
-### Run E2E Tests
-
-```bash
-npm run test:e2e
-```
-
-### Run Specific Test Suites
-
-```bash
-# Specific test
-tsx ./scripts/test-msg-filter.ts
-```
-
----
-
-## 🎨 Code Style
-
-- **TypeScript** for main and renderer process
-- **Preact** for UI components
-- **ESLint + Prettier** for formatting
-
-With Preact 11, import `createPortal`, event types and `CSSProperties` from
-`preact`; only JSX-specific types such as `JSX.Element` remain in `JSX`.
-DOM refs must include `null`, for example `RefObject<HTMLInputElement | null>`.
-Function components can accept `ref` as a prop without `forwardRef`.
-Use explicit units for CSS lengths (`height: "32px"`); do not rely on
-`preact/compat` to add `px`. Unitless values such as `opacity` and `zIndex`
-remain numeric.
-Use `onFocusIn` / `onFocusOut` for delegated focus handling; native `focus`
-and `blur` events do not bubble without the compat event mapping.
-
-### Automatic Formatting
-
-```bash
-npm run format       # Format all files
-npm run lint:fix     # Auto-fix lint errors
-```
-
-### Pre-Commit Hooks
-
-Husky automatically runs `lint-staged`:
-- `.ts/.tsx` files: ESLint + Prettier
-- `.json/.md/.css/.html`: Prettier
-
----
-
-## 📁 Project Structure
-
-```
-lumberjack/
-├── src/
-│   ├── main/         # Electron Main Process
-│   ├── renderer/     # Preact UI
-│   ├── services/     # Business Logic
-│   ├── types/        # TypeScript Definitions
-│   └── utils/        # Utility Functions
-├── scripts/          # Build & Test Scripts
-├── tests/            # E2E Tests
-└── docs/             # Documentation
-```
-
----
-
-## 🔧 Development Setup
-
-### Prerequisites
-
-- Node.js >=22.22.1 (see `package.json`)
-- npm 9+
-- Git
-
-### IDE Recommendations
-
-- **VS Code** or **WebStorm**
-- Recommended Extensions:
-  - ESLint
-  - Prettier
-  - TypeScript
-
----
-
-## 📖 Helpful Documentation
-
-| Document | Description |
-|----------|-------------|
-| [docs/INDEX.md](docs/INDEX.md) | Documentation overview |
-| [docs/developer/ARCHITECTURE_DECISION.md](docs/developer/ARCHITECTURE_DECISION.md) | Architecture decisions |
-| [docs/developer/PERFORMANCE.md](docs/developer/PERFORMANCE.md) | Performance optimizations |
-
----
-
-## ❓ Questions?
-
-- Issues: [GitHub Issues](https://github.com/moxbo/lumberjack/issues)
-- Discussions: [GitHub Discussions](https://github.com/moxbo/lumberjack/discussions)
-
----
-
-## 📄 License
-
-By submitting a contribution, you agree that your contribution will be licensed under the [MIT License](LICENSE).
-
----
-
-Thank you for your contributions! 🪓
+By contributing, you agree that your work is licensed under the [MIT License](LICENSE).
