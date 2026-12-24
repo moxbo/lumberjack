@@ -1,5 +1,7 @@
 # Probleme lösen
 
+[English version](TROUBLESHOOTING_EN.md)
+
 - [Sicherheitswarnung beim ersten Start](#sicherheitswarnung-beim-ersten-start)
 - [Aufnahme angehalten: „Log storage failed“](#aufnahme-angehalten-log-storage-failed)
 - [Live-Quellen](#live-quellen)

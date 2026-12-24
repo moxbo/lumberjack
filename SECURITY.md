@@ -8,8 +8,7 @@ Security fixes go into the [latest release](https://github.com/moxbo/lumberjack/
 
 Please do not describe vulnerabilities in public issues.
 
-1. Open the repository's [Security tab](https://github.com/moxbo/lumberjack/security) and choose **Report a vulnerability**.
-2. If that button is not available, open an issue that only asks for a private contact. Leave out all technical details.
+Open the repository's [Security tab](https://github.com/moxbo/lumberjack/security) and choose **Report a vulnerability**. Only you and the maintainers can see the report.
 
 Helpful information for the report:
 

@@ -193,7 +193,7 @@ The app writes its own log to:
 | Windows | `%APPDATA%\Lumberjack\logs\main.log` |
 | macOS | `~/Library/Logs/Lumberjack/main.log` |
 
-Additional app instances write to `main-<pid>.log` in the same folder. The [German troubleshooting guide](docs/user/TROUBLESHOOTING_AND_FAQ.md) has more detail.
+Additional app instances write to `main-<pid>.log` in the same folder. The [troubleshooting guide](docs/user/TROUBLESHOOTING_EN.md) has more detail.
 
 ## Development
 

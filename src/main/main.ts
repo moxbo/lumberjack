@@ -2665,7 +2665,7 @@ try {
           {
             errorCode,
             errorMessage: err?.message,
-            hint: "This may be caused by Node.js installer running simultaneously. See docs/user/TROUBLESHOOTING_AND_FAQ.md",
+            hint: "This may be caused by Node.js installer running simultaneously. See docs/user/TROUBLESHOOTING_EN.md",
           },
         );
         console.warn(

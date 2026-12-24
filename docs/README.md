@@ -1,11 +1,11 @@
 # Dokumentation
 
-Die Texte für Nutzer sind auf Deutsch, README, Beitrags- und Sicherheitshinweise auf Englisch.
+README, Beitrags- und Sicherheitshinweise sind auf Englisch. Datenschutz und Problemhilfe gibt es in beiden Sprachen.
 
 ## Lumberjack verwenden
 
 - [Erste Schritte](user/START_HERE.md): Logs laden, filtern und auswerten, Tastenkürzel
-- [Probleme lösen](user/TROUBLESHOOTING_AND_FAQ.md): Warnungen, Live-Quellen, Speicher, Abstürze
+- [Probleme lösen](user/TROUBLESHOOTING_AND_FAQ.md) / [Troubleshooting](user/TROUBLESHOOTING_EN.md): Warnungen, Live-Quellen, Speicher, Abstürze
 - [Datenschutz / Privacy](PRIVACY.md): was lokal gespeichert wird und welche Verbindungen die App aufbaut
 
 ## Lumberjack entwickeln

@@ -114,7 +114,7 @@ function checkSystemResources(): void {
       [
         "This may cause the application to be slow or crash",
         "Consider closing other applications",
-        "If Lumberjack uses a lot of memory, see docs/user/TROUBLESHOOTING_AND_FAQ.md",
+        "If Lumberjack uses a lot of memory, see docs/user/TROUBLESHOOTING_EN.md",
       ],
     );
   }
@@ -158,7 +158,7 @@ function checkLogFiles(): void {
   if (logSize > 100 * 1024 * 1024) {
     addResult("Log File", "WARNING", "Log file is very large (>100 MB)", [
       "Consider deleting old log files",
-      "See docs/user/TROUBLESHOOTING_AND_FAQ.md for instructions",
+      "See docs/user/TROUBLESHOOTING_EN.md for instructions",
     ]);
   }
 
@@ -537,7 +537,7 @@ function printSummary(): void {
   console.log(`${colors.bold}Next Steps:${colors.reset}`);
   console.log(`1. Review warnings and errors above`);
   console.log(
-    `2. Consult docs/user/TROUBLESHOOTING_AND_FAQ.md for detailed guidance`,
+    `2. Consult docs/user/TROUBLESHOOTING_EN.md for detailed guidance`,
   );
   console.log(`3. If issues persist, collect logs and system info for support`);
   console.log(
