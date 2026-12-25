@@ -7,7 +7,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test, expect, openLogFiles } from "./electron-fixtures";
+import { expect, openLogFiles, test } from "./electron-fixtures";
 
 test.describe("Accessibility", () => {
   test("main UI should have accessible elements", async ({ window }) => {
@@ -94,6 +94,33 @@ test.describe("Accessibility", () => {
       await expect(dialog).toHaveCount(0);
     });
   }
+
+  test("keeps the bookmark count readable while hovered and pressed", async ({
+    electronApp,
+    window,
+    testUserData,
+  }) => {
+    const file = join(testUserData, "bookmarks.ndjson");
+    await writeFile(
+      file,
+      JSON.stringify({
+        level: "INFO",
+        message: "marked row",
+        markColor: "#ee0000",
+      }),
+    );
+    await openLogFiles(electronApp, [file]);
+    const badge = window.locator(".badge-count");
+    await expect(badge).toHaveText("1");
+    await window.mouse.move(0, 0);
+    await expect(badge).toHaveCSS("background-image", /gradient/);
+
+    await badge.hover();
+    await expect(badge).toHaveCSS("background-image", /gradient/);
+    await window.mouse.down();
+    await expect(badge).toHaveCSS("background-image", /gradient/);
+    await window.mouse.up();
+  });
 
   test("color contrast should be sufficient", async ({ window }) => {
     // Wait for app to load

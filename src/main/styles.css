@@ -478,6 +478,13 @@ body {
   margin-left: 4px;
 }
 
+/* Hält den Akzent-Hintergrund gegen button:hover/:active, sonst ist die Zahl unlesbar. */
+.badge-count:hover,
+.badge-count:active {
+  background: var(--accent-gradient);
+  border-color: var(--color-primary);
+}
+
 /* Einzelne Icon-Buttons außerhalb von Gruppen */
 .btn-icon-single {
   display: inline-flex;
