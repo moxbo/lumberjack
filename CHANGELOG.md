@@ -5,6 +5,37 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.3.0-beta.3] - 2026-12-25 _(Pre-Release)_
+
+
+### Added
+- **elastic**: Load related logs by trace ID or time window
+- **dedup**: Match Elasticsearch and other sources in either order
+
+
+### Changed
+- **ElasticSearchDialog**: Improve type safety and default form handling
+- Improve central Elasticsearch typing
+- Enhance type safety for timestamp and log entries
+- Simplify import paths for PagedLogRepository and PagedTimestamp
+
+
+### Docs
+- Replace outdated guides with a small, verified set
+- Add an English troubleshooting guide and fix contact links
+
+
+### Fixed
+- **timestamps**: Accept comma-separated milliseconds
+- **live**: Keep live sources running when logs are cleared
+- **http-tail**: Never count down from more than the interval
+- **security**: Encrypt the HTTP tail auth header and redact secrets in logs
+- **accessibility**: Improve badge count readability on hover and active states
+
+
+### Tests
+- Update visibility checks for filter panel and improve tab name matching
+
 ## [1.3.0-beta.2] - 2026-12-22 _(Pre-Release)_
 
 
