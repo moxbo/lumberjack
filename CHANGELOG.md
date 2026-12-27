@@ -5,6 +5,24 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.3.0-beta.4] - 2026-12-27 _(Pre-Release)_
+
+
+### Added
+- **installer**: Update without clicks and refresh the design
+
+
+### Fixed
+- **updater**: Quit without a second confirmation when installing
+
+
+### Performance
+- **startup**: Show the interface about 0.3 seconds earlier
+
+
+### Tests
+- **installer**: Check the click-free update before each release
+
 ## [1.3.0-beta.3] - 2026-12-25 _(Pre-Release)_
 
 
