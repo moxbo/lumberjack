@@ -130,7 +130,7 @@ If a check fails, the prepared draft stays unpublished.
 
 The workflow builds installer and portable EXE from the same application files. The ZIP leaves out `resources/app-update.yml` and the installer's elevation helper. That update file is how the app recognizes an installed version, so it must stay in the installer.
 
-Before publication, a fresh Windows machine downloads the new installer and the previous stable version. It verifies name, version, size, checksum and blockmap. Then it installs the old version, saves a setting, upgrades, checks that version and setting are correct, and uninstalls. Without a previous version to compare, or if any step fails, nothing is published.
+Before publication, a fresh Windows machine downloads the new installer and the previous stable version. It verifies name, version, size, checksum and blockmap. Then it installs the old version, saves a setting, upgrades, checks that version and setting are correct, repeats the upgrade the way the app does it (without any click, followed by a restart), and uninstalls. Without a previous version to compare, or if any step fails, nothing is published.
 
 Only versioned packages, blockmaps and the update manifests (`latest.yml`, `latest-mac.yml`) may be part of a release. Remove files such as `builder-debug.yml` before promoting an older pre-release.
 

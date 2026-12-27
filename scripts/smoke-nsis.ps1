@@ -50,6 +50,25 @@ if ($RequireSignature -and (Test-Signature $exe) -ne $signer) {
 }
 Test-InstalledApp $ReleaseTag 'read'
 
+# In-app updates run the visible setup with these arguments. It must finish
+# without any input and start Lumberjack again.
+$update = Start-Process -FilePath $candidate -ArgumentList '--updated --force-run' -PassThru
+$null = $update.Handle # otherwise ExitCode stays empty
+if (!$update.WaitForExit(180000)) {
+    $update.Kill()
+    throw 'The in-app update waits for user input'
+}
+if ($update.ExitCode -ne 0) { throw "The in-app update exited with code $($update.ExitCode)" }
+$deadline = (Get-Date).AddSeconds(30)
+do {
+    Start-Sleep -Milliseconds 500
+    $restarted = Get-Process -Name Lumberjack -ErrorAction SilentlyContinue | Where-Object Path -EQ $exe
+} until ($restarted -or (Get-Date) -gt $deadline)
+if (!$restarted) { throw 'Lumberjack was not restarted after the in-app update' }
+$restarted | Stop-Process -Force
+Start-Sleep -Seconds 2
+Test-InstalledApp $ReleaseTag 'read'
+
 Invoke-Installer (Join-Path $installDir 'Uninstall Lumberjack.exe') '/S /currentuser'
 if (Test-Path -LiteralPath $exe) { throw 'Lumberjack.exe remains after silent uninstall' }
 if (!(Test-Path -LiteralPath (Join-Path $profileDir 'settings.json') -PathType Leaf)) {
