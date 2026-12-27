@@ -39,6 +39,7 @@
     "format:check": "prettier --check .",
     "licenses": "license-checker --production --csv --out docs/THIRD_PARTY_LICENSES.csv",
     "icon:generate": "tsx ./scripts/make-icon.ts",
+    "installer:art": "tsx ./scripts/make-installer-art.ts",
     "prepack:app": "node scripts/prepare-release-metadata.cjs",
     "build:x64": "npm run prepack:app && npm run build:prod && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis --x64 --publish never",
     "build:portable": "npm run prepack:app && npm run build:prod && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win portable --publish never",
@@ -183,8 +184,37 @@
       "shortcutName": "Lumberjack",
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
+      "installerHeader": "assets/installerHeader.bmp",
+      "installerSidebar": "assets/installerSidebar.bmp",
+      "uninstallerSidebar": "assets/installerSidebar.bmp",
+      "installerLanguages": [
+        "en_US",
+        "de_DE"
+      ],
+      "include": "assets/installer.nsh",
       "uninstallDisplayName": "Lumberjack",
       "artifactName": "Lumberjack-${version}-${arch}-setup.${ext}"
+    },
+    "dmg": {
+      "title": "${productName} ${version}",
+      "background": "assets/dmg-background.png",
+      "iconSize": 104,
+      "window": {
+        "width": 600,
+        "height": 380
+      },
+      "contents": [
+        {
+          "x": 165,
+          "y": 200
+        },
+        {
+          "x": 435,
+          "y": 200,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "mac": {
       "artifactName": "Lumberjack-${version}-${arch}.${ext}",
