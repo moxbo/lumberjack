@@ -46,8 +46,8 @@ Download a build from [GitHub Releases](https://github.com/moxbo/lumberjack/rele
 | Platform | File | Notes |
 | --- | --- | --- |
 | Windows x64 | `Lumberjack-<version>-x64-setup.exe` | Installer with in-app updates |
-| Windows x64 | `Lumberjack-<version>-x64-portable.exe` | Runs without installation; download updates manually |
-| Windows x64 | `Lumberjack-<version>-x64-win.zip` | Same, as an archive |
+| Windows x64 | `Lumberjack-<version>-x64-portable.exe` | Runs without installation, but unpacks itself on every start; download updates manually |
+| Windows x64 | `Lumberjack-<version>-x64-win.zip` | Same, as an archive; starts faster because you unpack it only once |
 | macOS arm64 | `Lumberjack-<version>-arm64.dmg` or `.zip` | Apple silicon only |
 
 There are no prebuilt packages for Linux or Intel Macs.

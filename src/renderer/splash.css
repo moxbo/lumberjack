@@ -29,8 +29,8 @@ body {
   background-color: #13161a;
   z-index: 99999;
   transition:
-    opacity 0.3s ease-out,
-    visibility 0.3s ease-out;
+    opacity 0.12s ease-out,
+    visibility 0.12s ease-out;
 }
 @media (prefers-color-scheme: light) {
   #splash-screen {

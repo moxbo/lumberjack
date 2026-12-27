@@ -68,7 +68,9 @@ Above 3 seconds, Lumberjack adds a warning. If the window is still not ready aft
 To find a slow start:
 
 1. Compare the first launch with a second one. Antivirus scans and cold disk caches mostly affect the first.
-2. On Windows, compare the installed app with the portable version. The portable EXE has to unpack itself first.
+2. On Windows, compare the installed app with the portable version. The portable EXE unpacks about 330 MB on every start, without showing anything meanwhile. The installed app and the ZIP skip this step.
 3. Check whether the settings folder is on a network drive or in a synced folder.
+
+The splash screen stays until the renderer has the settings. `useSettings` therefore requests them in a layout effect; a normal effect would wait for the first paint and add about 100 ms.
 
 Keep startup fast by loading modules on demand if the first window does not need them. `adm-zip`, the parsers and the larger dialogs already work this way. On Windows, Lumberjack also enables V8 code caching. It does not use a custom V8 snapshot.

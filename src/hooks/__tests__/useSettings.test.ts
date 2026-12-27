@@ -41,7 +41,7 @@ vi.mock("preact/hooks", () => ({
     const index = hooks.cursor++;
     return (hooks.slots[index] ??= callback);
   },
-  useEffect: (effect: () => unknown) => {
+  useLayoutEffect: (effect: () => unknown) => {
     const index = hooks.cursor++;
     if (!(index in hooks.slots)) {
       hooks.slots[index] = true;
@@ -210,7 +210,7 @@ describe("useSettings integration", () => {
     expect(setProperty).toHaveBeenCalledWith("--col-logger", "200px");
     expect(attributes.get("data-theme")).toBe("dark");
     expect(splash.classList.add).toHaveBeenCalledWith("hidden");
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(120);
     expect(splash.remove).toHaveBeenCalledOnce();
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { Settings } from "../types/ipc";
 import { DEFAULT_SETTINGS } from "../constants/settings";
 import type { SettingsTab, ThemeMode } from "../types/renderer";
@@ -28,6 +28,9 @@ export function applyThemeMode(mode: string | null | undefined): void {
   else root.setAttribute("data-theme", mode);
 }
 
+/** Matches the transition of #splash-screen in splash.css. */
+const SPLASH_FADE_MS = 120;
+
 interface UseSettingsOptions {
   t: (key: string, params?: Record<string, string | number>) => string;
   showAlert: (message: string) => void;
@@ -56,7 +59,9 @@ export function useSettings({ t, showAlert, onLoaded }: UseSettingsOptions) {
   });
   const notifyLoaded = useStableCallback(onLoaded);
 
-  useEffect(() => {
+  // useEffect would wait for the first paint, about 100 ms at startup, before
+  // requesting the settings that the splash screen is waiting for.
+  useLayoutEffect(() => {
     let cancelled = false;
     let splashTimer: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
@@ -107,7 +112,7 @@ export function useSettings({ t, showAlert, onLoaded }: UseSettingsOptions) {
           const splash = document.getElementById("splash-screen");
           if (splash) {
             splash.classList.add("hidden");
-            splashTimer = setTimeout(() => splash.remove(), 300);
+            splashTimer = setTimeout(() => splash.remove(), SPLASH_FADE_MS);
           }
         }
       }
