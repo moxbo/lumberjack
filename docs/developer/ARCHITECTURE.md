@@ -49,6 +49,12 @@ Windows in one process share the settings and the TCP server, but each has its o
 
 Both use the preload script and renderer under `release/app/dist/`. `scripts/build-electron.mjs` compiles each Electron entry once and copies it where needed. The folders `dist-main/` and `release/` are generated; do not edit them.
 
+## Updates and installer
+
+"Install & Restart" in `src/services/AutoUpdaterService.ts` closes the other instances, starts the downloaded setup and quits without the usual confirmation. The setup then shows only its progress page and restarts the app. The pages, texts and update behavior are in `assets/installer.nsh`; electron-builder supplies the rest. Its texts exist only in the languages listed under `build.nsis.installerLanguages`, because NSIS treats a missing translation as an error.
+
+`npm run installer:art` creates the images for the Windows setup and the macOS DMG in `assets/` from the app icon. If you change the DMG window size or icon positions in `package.json`, adjust `scripts/make-installer-art.ts` as well.
+
 ## App icon
 
 `npm run icon:generate` creates `assets/icon.ico` and, on macOS, `assets/icon.icns` from `images/lumberjack_v4_dark_1024.png`. The packaged app loads its window icon from `images/`, so copy the new files there as well. On Windows, the taskbar also needs the AppUserModelId `de.moxbo.lumberjack`, which `src/main/main.ts` sets at startup. Set `LJ_DEBUG_ICON=1` to log how the icon path is resolved.

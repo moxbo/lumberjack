@@ -43,6 +43,7 @@ export interface UpdateStatus {
     | "not-available"
     | "downloading"
     | "downloaded"
+    | "installing"
     | "error"
     | "available-portable";
   info?: UpdateInfo & { releaseUrl?: string };
@@ -66,7 +67,8 @@ export class AutoUpdaterService {
   // Use WeakRef to prevent memory leaks if window is destroyed elsewhere
   private mainWindowRef: WeakRef<BrowserWindow> | null = null;
   private isCheckingForUpdates = false;
-  private updateDownloaded = false;
+  private downloadedInfo: UpdateInfo | null = null;
+  private isInstalling = false;
   private autoUpdatesAvailable: boolean | null = null;
   private readonly isPortable: boolean;
 
@@ -337,7 +339,7 @@ export class AutoUpdaterService {
       this.cachedUpdateInfo = info;
       this.cachedStatus = "available";
       this.lastUpdateCheck = Date.now();
-      this.sendStatusToRenderer({ status: "available", info });
+      this.sendAvailableUpdate(info);
     };
     this.boundHandlers.set("update-available", availableHandler);
     autoUpdater.on("update-available", availableHandler);
@@ -364,7 +366,7 @@ export class AutoUpdaterService {
 
     const downloadedHandler = (info: UpdateInfo) => {
       log.info("[auto-updater] Update downloaded:", info.version);
-      this.updateDownloaded = true;
+      this.downloadedInfo = info;
       // Clear any pending progress updates
       this.clearPendingProgress();
       this.sendStatusToRenderer({ status: "downloaded", info });
@@ -374,6 +376,7 @@ export class AutoUpdaterService {
 
     const errorHandler = (error: Error) => {
       log.error("[auto-updater] Error:", error.message);
+      this.isInstalling = false;
       // Clear any pending progress updates on error
       this.clearPendingProgress();
       this.sendStatusToRenderer({ status: "error", error: error.message });
@@ -465,7 +468,7 @@ export class AutoUpdaterService {
     // Get current update status
     registerHandler("auto-updater:status", () => {
       return {
-        updateDownloaded: this.updateDownloaded,
+        updateDownloaded: this.downloadedInfo !== null,
         isChecking: this.isCheckingForUpdates,
         allowPrerelease:
           this.autoUpdatesAvailable && this._isInitialized
@@ -531,7 +534,9 @@ export class AutoUpdaterService {
       // Re-broadcast the cached result so any listeners (e.g. a manual
       // "check now" button in the settings) receive a status update even
       // when the network call is suppressed by the cache.
-      if (this.cachedStatus) {
+      if (this.cachedStatus === "available") {
+        this.sendAvailableUpdate(this.cachedUpdateInfo);
+      } else if (this.cachedStatus) {
         this.sendStatusToRenderer({
           status: this.cachedStatus,
           info: this.cachedUpdateInfo,
@@ -870,10 +875,20 @@ export class AutoUpdaterService {
       return;
     }
 
-    if (!this.updateDownloaded) {
+    if (!this.downloadedInfo) {
       log.warn("[auto-updater] No update downloaded to install");
       return;
     }
+
+    if (this.isInstalling) {
+      log.warn("[auto-updater] Update installation already in progress");
+      return;
+    }
+    this.isInstalling = true;
+    this.sendStatusToRenderer({
+      status: "installing",
+      info: this.downloadedInfo,
+    });
 
     if (this.preInstallHook) {
       try {
@@ -888,7 +903,23 @@ export class AutoUpdaterService {
     }
 
     log.info("[auto-updater] Installing update and restarting...");
+    // Not silent: the installer shows its progress window, but skips every page
+    // that needs a click and restarts the app (see assets/installer.nsh).
     this.autoUpdater.quitAndInstall(false, true);
+  }
+
+  /**
+   * Announce an available update, or offer to install it right away if this
+   * version has already been downloaded.
+   */
+  private sendAvailableUpdate(info: UpdateInfo): void {
+    this.sendStatusToRenderer({
+      status:
+        this.downloadedInfo?.version === info.version
+          ? "downloaded"
+          : "available",
+      info,
+    });
   }
 
   /**
@@ -987,7 +1018,8 @@ export class AutoUpdaterService {
 
     // Reset state flags
     this.isCheckingForUpdates = false;
-    this.updateDownloaded = false;
+    this.downloadedInfo = null;
+    this.isInstalling = false;
     this.lastUpdateCheck = 0;
 
     // Clear singleton reference

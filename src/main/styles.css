@@ -3379,15 +3379,20 @@ button.filter-chip.trace-timeline-chip .chip-label {
 }
 
 .update-notification-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 14px;
   padding: 16px;
 }
 
 .update-notification-icon {
-  font-size: 24px;
-  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--accent-gradient);
+  color: white;
 }
 
 .update-notification-text {
@@ -3413,10 +3418,10 @@ button.filter-chip.trace-timeline-chip .chip-label {
 }
 
 .update-notification-actions {
+  grid-column: 2;
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 4px;
 }
 
 .update-btn {
@@ -3472,6 +3477,20 @@ button.filter-chip.trace-timeline-chip .chip-label {
   transition: width 0.3s ease;
 }
 
+.update-progress-indeterminate {
+  width: 35%;
+  animation: update-progress-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes update-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(286%);
+  }
+}
+
 .update-progress-text {
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
@@ -3486,6 +3505,7 @@ button.filter-chip.trace-timeline-chip .chip-label {
 
 /* Release notes */
 .update-details-toggle {
+  align-self: flex-start;
   background: none;
   border: none;
   padding: 0;
@@ -3590,6 +3610,10 @@ button.filter-chip.trace-timeline-chip .chip-label {
 /* Status-specific styling */
 .update-notification[data-status="error"] {
   border-color: var(--color-error);
+}
+
+.update-notification[data-status="error"] .update-notification-icon {
+  background: var(--color-error);
 }
 
 .update-notification[data-status="downloaded"] {

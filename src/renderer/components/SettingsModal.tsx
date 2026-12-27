@@ -198,6 +198,7 @@ function UpdateCheckRow(): JSX.Element {
             break;
           case "available":
           case "available-portable":
+          case "downloaded":
             setState({
               kind: "available",
               version: status.info?.version ?? "?",
@@ -219,7 +220,7 @@ function UpdateCheckRow(): JSX.Element {
             setActive(false);
             break;
           default:
-            // ignore downloading/downloaded for inline status
+            // ignore downloading/installing for inline status
             break;
         }
       },

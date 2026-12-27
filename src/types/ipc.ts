@@ -452,6 +452,7 @@ export interface AutoUpdaterStatus {
     | "not-available"
     | "downloading"
     | "downloaded"
+    | "installing"
     | "error"
     | "available-portable";
   info?: {

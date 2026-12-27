@@ -5,6 +5,7 @@
 
 import {
   app,
+  autoUpdater as nativeAutoUpdater,
   BrowserWindow,
   crashReporter,
   dialog,
@@ -3275,6 +3276,13 @@ app
             if (mainWin) {
               autoUpdater.setMainWindow(mainWin);
             }
+            // "Install & Restart" already is the user's confirmation. Asking
+            // again would keep the app open while the installer is waiting.
+            // The event fires only once the installation has really started, so
+            // a failed attempt keeps the normal quit confirmation.
+            nativeAutoUpdater.once("before-quit-for-update", () => {
+              quitConfirmed = true;
+            });
             // Before installing, ask all other instances to quit and wait for
             // them so the installer isn't blocked by locked files.
             autoUpdater.setPreInstallHook(async () => {

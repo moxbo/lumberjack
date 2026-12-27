@@ -36,12 +36,39 @@ interface UpdateStatus {
     | "not-available"
     | "downloading"
     | "downloaded"
+    | "installing"
     | "error"
     | "available-portable";
   info?: UpdateInfo;
   progress?: ProgressInfo;
   error?: string;
   isPortable?: boolean;
+}
+
+const ICON_PATHS: Partial<Record<UpdateStatus["status"], string>> = {
+  downloaded: "M5 12.5l4.5 4.5L19 7.5",
+  installing: "M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5",
+  error: "M12 6v7.5M12 17.5v.5",
+};
+const DOWNLOAD_ICON_PATH = "M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14";
+
+function UpdateIcon({ status }: { status: UpdateStatus["status"] }): VNode {
+  return (
+    <span className="update-notification-icon" aria-hidden="true">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={ICON_PATHS[status] ?? DOWNLOAD_ICON_PATH} />
+      </svg>
+    </span>
+  );
 }
 
 export function UpdateNotification(): VNode | null {
@@ -62,10 +89,11 @@ export function UpdateNotification(): VNode | null {
         setIsStartingDownload(false);
       }
 
-      // Reset dismissed state when a new update becomes available
+      // Show the notification again for a new update or a finished download
       if (
         status.status === "available" ||
-        status.status === "available-portable"
+        status.status === "available-portable" ||
+        status.status === "downloaded"
       ) {
         setDismissed(false);
         setIsStartingDownload(false);
@@ -130,6 +158,7 @@ export function UpdateNotification(): VNode | null {
     "available-portable",
     "downloading",
     "downloaded",
+    "installing",
     "error",
   ];
   if (!showableStatuses.includes(updateStatus.status)) {
@@ -149,12 +178,13 @@ export function UpdateNotification(): VNode | null {
   }
 
   return (
-    <div className="update-notification" data-status={updateStatus.status}>
+    <div
+      className="update-notification"
+      data-status={updateStatus.status}
+      role="status"
+    >
       <div className="update-notification-content">
-        {/* Icon */}
-        <span className="update-notification-icon">
-          {updateStatus.status === "error" ? "⚠️" : "🔄"}
-        </span>
+        <UpdateIcon status={updateStatus.status} />
 
         {/* Main content */}
         <div className="update-notification-text">
@@ -205,6 +235,20 @@ export function UpdateNotification(): VNode | null {
             </>
           )}
 
+          {updateStatus.status === "installing" && (
+            <>
+              <strong>{t("update.installing", { version })}</strong>
+              <span className="update-notification-hint">
+                {t("update.installingHint")}
+              </span>
+              <div className="update-progress">
+                <div className="update-progress-bar">
+                  <div className="update-progress-fill update-progress-indeterminate" />
+                </div>
+              </div>
+            </>
+          )}
+
           {updateStatus.status === "error" && (
             <>
               <strong>{t("update.error")}</strong>
@@ -240,85 +284,87 @@ export function UpdateNotification(): VNode | null {
         </div>
 
         {/* Actions */}
-        <div className="update-notification-actions">
-          {updateStatus.status === "available" && (
-            <>
-              <button
-                className="update-btn update-btn-primary"
-                onClick={handleDownload}
-                disabled={isStartingDownload}
-              >
-                {isStartingDownload
-                  ? t("update.pleaseWait")
-                  : t("update.download")}
-              </button>
-              <button
-                className="update-btn update-btn-secondary"
-                onClick={handleDismiss}
-                disabled={isStartingDownload}
-              >
-                {t("update.later")}
-              </button>
-            </>
-          )}
+        {updateStatus.status !== "installing" && (
+          <div className="update-notification-actions">
+            {updateStatus.status === "available" && (
+              <>
+                <button
+                  className="update-btn update-btn-primary"
+                  onClick={handleDownload}
+                  disabled={isStartingDownload}
+                >
+                  {isStartingDownload
+                    ? t("update.pleaseWait")
+                    : t("update.download")}
+                </button>
+                <button
+                  className="update-btn update-btn-secondary"
+                  onClick={handleDismiss}
+                  disabled={isStartingDownload}
+                >
+                  {t("update.later")}
+                </button>
+              </>
+            )}
 
-          {updateStatus.status === "available-portable" && (
-            <>
-              <button
-                className="update-btn update-btn-primary"
-                onClick={handleOpenReleasePage}
-              >
-                {t("update.openDownloadPage")}
-              </button>
-              <button
-                className="update-btn update-btn-secondary"
-                onClick={handleDismiss}
-              >
-                {t("update.later")}
-              </button>
-            </>
-          )}
+            {updateStatus.status === "available-portable" && (
+              <>
+                <button
+                  className="update-btn update-btn-primary"
+                  onClick={handleOpenReleasePage}
+                >
+                  {t("update.openDownloadPage")}
+                </button>
+                <button
+                  className="update-btn update-btn-secondary"
+                  onClick={handleDismiss}
+                >
+                  {t("update.later")}
+                </button>
+              </>
+            )}
 
-          {updateStatus.status === "downloaded" && (
-            <>
-              <button
-                className="update-btn update-btn-primary"
-                onClick={handleInstall}
-              >
-                {t("update.installRestart")}
-              </button>
-              <button
-                className="update-btn update-btn-secondary"
-                onClick={handleDismiss}
-              >
-                {t("update.later")}
-              </button>
-            </>
-          )}
+            {updateStatus.status === "downloaded" && (
+              <>
+                <button
+                  className="update-btn update-btn-primary"
+                  onClick={handleInstall}
+                >
+                  {t("update.installRestart")}
+                </button>
+                <button
+                  className="update-btn update-btn-secondary"
+                  onClick={handleDismiss}
+                >
+                  {t("update.later")}
+                </button>
+              </>
+            )}
 
-          {updateStatus.status === "error" && (
-            <>
-              <button
-                className="update-btn update-btn-secondary"
-                onClick={handleCheckForUpdates}
-              >
-                {t("update.retry")}
-              </button>
-              <button
-                className="update-btn update-btn-secondary"
-                onClick={handleDismiss}
-              >
-                {t("update.dismiss")}
-              </button>
-            </>
-          )}
+            {updateStatus.status === "error" && (
+              <>
+                <button
+                  className="update-btn update-btn-secondary"
+                  onClick={handleCheckForUpdates}
+                >
+                  {t("update.retry")}
+                </button>
+                <button
+                  className="update-btn update-btn-secondary"
+                  onClick={handleDismiss}
+                >
+                  {t("update.dismiss")}
+                </button>
+              </>
+            )}
 
-          {updateStatus.status === "downloading" && (
-            <span className="update-downloading-hint">
-              {t("update.pleaseWait")}
-            </span>
-          )}
-        </div>
+            {updateStatus.status === "downloading" && (
+              <span className="update-downloading-hint">
+                {t("update.pleaseWait")}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
